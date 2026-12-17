@@ -47,8 +47,14 @@ def teacher_note(s: Session) -> str:
                      f'"{s.steps[fe - 1].text}".')
     bugs = [h for h in s.hypotheses if h.source == 'bug_match']
     if bugs:
+        from domains import ERROR_TYPE_TITLES, error_type_of
         for h in bugs:
             lines.append(f'Matched rule (provisional, {h.state}): {h.label}.')
+        kind = error_type_of(bugs[0].id)
+        why = {'method': 'the numbers are right for a method that does not fit the situation; re-checking the '
+                         'arithmetic will not find it, so start from the situation',
+               'rule': 'a rule or formula is misremembered; the arithmetic around it is fine'}.get(kind, '')
+        lines.append(f'Type of error: {ERROR_TYPE_TITLES[kind]}{" (" + why + ")" if why else ""}.')
     else:
         lines.append('Matched rule: none of the known patterns for this topic matched.')
     probes = [e for e in s.log if e.get('move') == 'probe' and e['actor'] == 'student']
@@ -96,6 +102,11 @@ def _mission(s: Session) -> list[dict]:
     return make_mission(s.id)
 
 
+def _typed(hyps):
+    from domains import typed
+    return typed(hyps)
+
+
 def errors_found(s: Session) -> list[dict]:
     """Every mistake worked on in this problem, in order (archived ones plus the current one)."""
     out = list(s.past_errors)
@@ -106,7 +117,9 @@ def errors_found(s: Session) -> list[dict]:
                'labels': [h.label for h in s.hypotheses if h.source == 'bug_match']}
         if not any(e['line'] == cur['line'] and e['text'] == cur['text'] for e in out):
             out.append(cur)
-    return out
+    from domains import error_type_of
+    # a line with no matched rule: the step itself went wrong (most often a calculation slip)
+    return [{**e, 'type': error_type_of(e['rules'][0]) if e.get('rules') else 'calculation'} for e in out]
 
 
 def build_summary(s: Session) -> dict:
@@ -120,7 +133,7 @@ def build_summary(s: Session) -> dict:
         'question': s.question,
         'first_error': s.first_error,
         'misconception': top.model_dump() if top else None,
-        'evidence': [h.model_dump() for h in s.hypotheses],
+        'evidence': [h.model_dump() for h in _typed(s.hypotheses)],
         'transfer': s.transfer_attempts,
         'teachback': s.teachback,
         'mission': (_mission(s) if outcome == 'mastered' else []),

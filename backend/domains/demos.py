@@ -37,6 +37,12 @@ DEMOS: dict[str, dict] = {
         'confused': ['= 2 × sqrt(3)/2 + sqrt(3) × 1/2', '= sqrt(3) + sqrt(3)/2', '= 3sqrt(3)/2'],
         'bug': 'trig_swap',
     },
+    'interest': {
+        'question': 'Find the compound interest on ₹8000 for 2 years at 10% per annum compounded annually',
+        'quick': ['A = 8000 × (1 + 10/100)^2', 'A = 8000 × 1.21', 'A = 9860', 'CI = 9860 - 8000 = 1860'],
+        'confused': ['SI = 8000 × 10 × 2 / 100 = 1600', 'CI = 1600'],
+        'bug': 'ci_used_si',
+    },
 }
 
 

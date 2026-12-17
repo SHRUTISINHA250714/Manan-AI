@@ -32,3 +32,38 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- Manan, the tutor character (TutorAvatar.tsx) ---- */
+@keyframes manan-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.manan-float .manan-head { animation: manan-float 3.2s ease-in-out infinite; }
+.manan-float .manan-shadow { animation: manan-shadow 3.2s ease-in-out infinite; transform-origin: 50px 96px; }
+@keyframes manan-shadow { 0%, 100% { transform: scaleX(1); opacity: .14; } 50% { transform: scaleX(.82); opacity: .08; } }
+@keyframes manan-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.manan-eyes { animation: manan-blink 4.5s infinite; transform-origin: 50px 51px; transform-box: view-box; }
+.manan-tilt { transform: rotate(-7deg); transition: transform 300ms ease; }
+.manan-head { transition: transform 300ms ease; filter: drop-shadow(0 6px 10px rgb(67 56 202 / .25)); overflow: visible; }
+@keyframes manan-glow { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+.manan-avatar[data-mood='thinking'] .manan-bulb { animation: manan-glow .7s ease-in-out infinite; filter: drop-shadow(0 0 4px #fbbf24); }
+.manan-avatar[data-mood='happy'] .manan-head { animation: manan-hop .6s ease-out 1, manan-float 3.2s ease-in-out .6s infinite; }
+@keyframes manan-hop { 0% { transform: translateY(0); } 35% { transform: translateY(-9px) scale(1.03); } 100% { transform: translateY(0); } }
+
+/* symbols orbiting the head while the tutor checks a line */
+.manan-orbit { animation: manan-spin 6s linear infinite; }
+@keyframes manan-spin { to { transform: rotate(360deg); } }
+.manan-orbit-glyph {
+  position: absolute; left: 50%; top: 50%; font-weight: 700; color: #6366f1;
+  transform: rotate(calc(var(--i) * 60deg)) translateY(-62%) rotate(calc(var(--i) * -60deg));
+  translate: -50% -50%;
+}
+
+/* drifting symbols behind the home hero (MathBackdrop.tsx) */
+@keyframes manan-drift { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-12px) rotate(6deg); } }
+.manan-glyph { animation: manan-drift 9s ease-in-out infinite; }
+
+/* hero speech bubble */
+.manan-bubble { position: relative; }
+.manan-bubble::before {
+  content: ''; position: absolute; left: -7px; top: 22px; width: 14px; height: 14px;
+  background: inherit; border-left: inherit; border-bottom: inherit; transform: rotate(45deg);
+}
+@media (max-width: 639px) { .manan-bubble::before { left: 50%; top: -7px; margin-left: -7px; border: 0; border-left: inherit; border-top: inherit; transform: rotate(45deg); } }

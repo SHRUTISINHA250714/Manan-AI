@@ -1,16 +1,52 @@
-# MANAN AI
+# MANAN AI: a maths tutor that finds where a student's thinking broke
 
-**Understand the thinking behind every answer.**
+**Live app:** https://manan-ai-eight.vercel.app (no sign-up; the demo students need no photo)
 
-A Class 10 student photographs a maths question and their attempt. MANAN AI finds the first line where the
-student's solution changed, tests *why* with one carefully chosen question, teaches with up to four
-different approaches, and only counts the topic as learned when the student solves a new problem with every
-step checked. When nothing works, it says so plainly and writes a note for a teacher.
+## What it does, in one minute
 
-It covers five Class 10 (NCERT) topics: **linear equations, quadratic equations, arithmetic progressions,
-coordinate geometry and trigonometric values**.
+A Class 10 student uploads **two photos**: the maths question, and their own handwritten attempt. MANAN AI:
 
-**Live app:** https://manan-ai-eight.vercel.app (frontend and API on Vercel; the demo students need no photo)
+1. **Reads** every line of the working (Google Gemini). The student **confirms or corrects** the transcription
+   before anything is graded.
+2. **Checks every line against the one before it**, with exact maths (SymPy), and marks the first line where the
+   solution changed: *"Check this step"*, never "wrong".
+3. **Works out why.** It matches that line against a library of **29 known wrong rules**, and also keeps
+   "it was a slip" and "a gap in the basics" as possible explanations. Each mistake is typed as a **calculation
+   slip**, a **rule error**, or a **logic error** (the numbers are right, but the method does not fit the
+   situation).
+4. **Asks one question that tells the explanations apart**, e.g. "Work out 3(x + 2) when x = 1": a student holding
+   the wrong rule says 5, a student who slipped says 9. The answer updates an **evidence ledger** the student can see.
+5. **Teaches with up to four approaches**: test the rule with numbers in a sandbox → another view (a table,
+   blocks, or for a logic error the situation year by year) → warm-up drills → worked examples.
+6. **Sends the student back to finish their own solution.** Lines that still hold are kept; each new line is
+   checked; a second mistake is diagnosed the same way.
+7. **Counts it as learned only when** the student solves a **new problem** of the same kind with every step
+   checked. If nothing works, it says so plainly and writes a **note for the teacher**.
+
+Topics (each narrow on purpose, so every step can be checked exactly): **linear equations, quadratic
+equations, arithmetic progressions, coordinate geometry, trigonometric values** (NCERT Class 10), plus **simple
+and compound interest**, added to show logic errors in word problems.
+
+## Technology
+
+| Layer | What is used | Why |
+|---|---|---|
+| Frontend | **React 18 + TypeScript**, **Tailwind CSS v4**, Vite 5, KaTeX (maths typesetting), lucide-react (icons) | Fast on low-end phones; no maths runs in the browser, so answers cannot be read from it |
+| Tutor character | **Manan**, an original animated SVG (a few KB) that reacts to what the tutor is doing | A 3D model would add megabytes on mobile data; see Section 3.3 |
+| Backend | **Python 3.12, FastAPI**, Pydantic | One small API: `/analyze`, `/confirm`, `/turn`, `/transfer/submit`, `/summary`, `/solution` |
+| Correctness | **SymPy**, behind the project's own whitelist parser | Every grade is exact maths. Student text never reaches `eval` or `sympify` |
+| AI (LLM) | **Google Gemini** (`gemini-3.5-flash-lite`) | Only for reading photos, classifying a reply ("I don't know", off-topic) and optional rewording. **Never the judge of correctness** |
+| Hosting | **Vercel**: static frontend + one Python serverless function | Sessions travel with the browser, **encrypted** (Fernet), because serverless functions keep no memory |
+| Tests | pytest (306 backend tests), Playwright + Edge for browser checks | See Section 6 |
+
+## Where to find what the brief asks for
+
+| The brief asks for | Section |
+|---|---|
+| How I approached the problem, and why this approach over the obvious one | [1](#1-the-problem-and-the-assumptions-i-made), [2](#2-why-not-the-obvious-approach), [3](#3-how-it-works) |
+| The test cases I tried | [4](#4-the-demo-students), [6](#6-test-cases-and-actual-results) |
+| Where the AI still fails, and what I would do next | [7](#7-where-it-still-fails), [8](#8-what-i-would-do-next) |
+| How to run it | [9](#9-setup-and-run) |
 
 ---
 
@@ -24,13 +60,14 @@ Where the brief was open, I chose:
 
 | Question | Assumption |
 |---|---|
-| Which maths? | Class 10 (NCERT): **linear equations** in x; **quadratic equations** ax² + bx + c = 0; **arithmetic progressions** (n-th term, sum of n terms); **coordinate geometry** (distance, midpoint, section formula); **trigonometric values** at 0°, 30°, 45°, 60°, 90°. Each is narrow on purpose: every step can be checked exactly. Word problems, proofs and identities are out of scope. |
+| Which maths? | Class 10 (NCERT): **linear equations** in x; **quadratic equations** ax² + bx + c = 0; **arithmetic progressions** (n-th term, sum of n terms); **coordinate geometry** (distance, midpoint, section formula); **trigonometric values** at 0°, 30°, 45°, 60°, 90°. Plus **simple and compound interest** (Class 8 in CBSE, Class 9 in ICSE), the one word-problem topic, added because it is where logic errors are most common. Each is narrow on purpose: every step can be checked exactly. Other word problems, proofs and identities are out of scope. |
 | Which language? | English only. |
 | How much per session? | One question per session. |
 | Accounts, storage? | None. Photos are read once and never stored. Locally, sessions live in memory. On Vercel (no memory between requests) the session travels with the browser, **encrypted**, so the browser cannot read the answers inside it (Section 3). |
 | Which topic is it? | Recognised from the question text by deterministic code, never by the LLM. The student can fix the question on the confirm screen, and the topic is recognised again. |
 | The two students in the demo? | **Simulated.** They are rule-based policies (Section 4), labelled "simulated" everywhere in the app, the summary and the teacher note. |
-| "Reach the correct solution" | The tutor never shows the answer. The student repairs their own line, then proves it on a new problem. |
+| "Reach the correct solution" | The student fixes the broken line, then **finishes their own solution** line by line (every line checked), then proves it on a new problem. A full worked solution is shown only after the session ends, and never counts as mastery. |
+| "Where their thinking broke down" | Not only *which line*, but *what kind* of mistake: a slip in a sum, a misremembered rule, or a **logic error** (a method that does not fit the situation). Each needs different help (Section 3.2). |
 
 ## 2. Why not the obvious approach
 
@@ -46,12 +83,10 @@ I don't claim handwriting recognition, step checking or adaptive hints as new; o
 MathSense, which I treat as a direct competitor, and similar tools are described here only by their **public
 positioning**, which I have not tested.
 
-> **Before sending:** competitor descriptions still have to be re-checked against their live pages.
-
 **What MANAN AI does differently is narrow:**
 
 1. **Competing hypotheses, tested, not guessed.** The first wrong line is matched against a deterministic library
-   of **22 known wrong rules** ("bugs") across the five topics, plus two baseline explanations: *a slip* and *a gap
+   of **29 known wrong rules** ("bugs") across the six topics, plus two baseline explanations: *a slip* and *a gap
    in arithmetic or signs*. These sit in an **evidence ledger** the student can see.
 2. **A probe chosen because the hypotheses disagree.** The system asks the one question where the explanations
    predict *different* answers. For `2(x+3)=14 → 2x+3=14`: "Work out 3(x + 2) when x = 1". The wrong rule predicts
@@ -59,7 +94,14 @@ positioning**, which I have not tested.
    second observation to call it *supported*.
 3. **Mastery is gated on a verified transfer.** The student must solve a new problem of the same kind with **every
    step checked**. A right answer reached through a wrong step does not count.
-4. **An honest handoff.** After three failed teaching approaches the tutor says *"I have not found a way that
+4. **A logic error is not treated like a calculation error.** A photo-solver or a chat tutor re-explains the
+   arithmetic. But if a student used simple interest where the money compounds, every number they wrote is
+   right; re-checking sums cannot find it. MANAN AI says so ("Your arithmetic may well be right. The question is
+   whether the method fits this situation"), skips the algebra sandbox, and starts from the situation: a table
+   following ₹1000 through the bank year by year.
+5. **The student finishes their own solution.** After the fix, the tutor goes back to the student's own problem
+   instead of showing a model answer, so a second mistake further down is caught and worked on too.
+6. **An honest handoff.** After three failed teaching approaches the tutor says *"I have not found a way that
    worked yet"* and writes a deterministic teacher note: what was found, what was tried, which warm-up drills
    passed, and a suggested activity.
 
@@ -103,10 +145,10 @@ every grade.
   whitelist tokenizer and our own parser, with limits on length, digits, powers and nesting. A test scans the
   source for banned calls.
 
-### 3.1 Five topics, one loop
+### 3.1 Six topics, one loop
 
-Linear equations use the original engine (each line has the same solution set as the line before it). The four
-new topics share one engine (`backend/domains/`). The question is read into a **problem** (kind and numbers), and
+Linear equations use the original engine (each line has the same solution set as the line before it). The five
+other topics share one engine (`backend/domains/`). The question is read into a **problem** (kind and numbers), and
 SymPy computes its **named quantities**: the answer, plus checkable steps such as the discriminant `D` or the
 distance squared. Each working line is read as `label = value = value …`, and a line is right when its values
 equal the quantity its label names (`a10`, `S12`, `D`, `d^2`, `x`, `M`…). A line that is only a formula with
@@ -119,10 +161,37 @@ letters (`a_n = a + (n − 1)d`) is shown as **not checked**, never as wrong.
 | AP | 10th term of `3, 7, 11, …` | value of each labelled quantity (`d`, `a10`, `S12`) | a + nd instead of a + (n − 1)d · d taken backwards · sum without n/2 |
 | Coordinates | distance `(2, 3)` to `(5, 7)` | value of `d`, `d²`, the point or its x / y | no square root · differences added · coordinates added · midpoint by subtraction · midpoint not halved · section ratio swapped · ratio ignored |
 | Trigonometry | `2 sin 30° + tan 60° cos 30°` | value; a fact line like `sin 30 = 1/2` is checked against its own term | sin and cos swapped · tan upside down · sin²θ read as 2 sin θ |
+| Interest | compound interest on ₹8000, 2 years, 10% | value of `A`, `CI`/`SI`, `P`, `R`, `n`, or a year-by-year balance (`A1 = 8800`); `₹`, `Rs`, `8,000` and `10%` are read | **logic:** simple interest used for compound · amount given for interest (or the reverse) · half-yearly ignored · months used as years; **rule:** R not divided by 100 |
 
 Trig wrong rules are **transformations of the expression tree** (swap sin and cos, invert tan), so their
 predictions are computed, not typed in by hand. The parser gained `sqrt`, `sin`, `cos`, `tan` (degrees), switched
 **off** by default: the linear path parses exactly as before.
+
+### 3.2 Three kinds of mistake, three kinds of help
+
+"Where the thinking broke down" has more than one answer. The tutor labels every explanation in the ledger, in
+the summary and in the teacher note:
+
+| Kind | What it looks like | How it is detected | How the tutor helps |
+|---|---|---|---|
+| **Calculation slip** | The method fits; one number is wrong: `8000 × 1.21 = 9860` | The line does not follow, and matches **no** wrong rule; the probe answer is right | "What should line 3 say?" The student rewrites only that line |
+| **Rule error** | A misremembered rule or formula: `2(x + 3) → 2x + 3`, `aₙ = a + nd`, `SI = P × R × T` | The line is exactly what a known wrong rule produces, and the probe answer matches that rule | Test the rule with numbers in the sandbox, then another view, drills, worked examples |
+| **Logic error** | Every number is right for a method that **does not fit the situation**: simple interest where money compounds; `A = 9680` when the question asks for the interest | The line (or the **last** line, even when it is correct arithmetic) matches a *method* rule | "Your arithmetic may well be right. The question is whether the method fits this situation." No algebra sandbox: it starts with the situation (the bank balance year by year), then situation questions ("In year 2, how much is in the account?") |
+
+The last row is why a correct-looking solution can still be flagged: for *"Find the compound interest…"*,
+working that ends `A = 9680` has no wrong arithmetic, but it answers a different question.
+
+### 3.3 Making it feel like a tutor (without slowing it down)
+
+The tutor is a character, **Manan**: an original animated SVG drawn for this project. It floats and blinks,
+**thinks** (maths symbols orbit its head, the antenna glows) while a line is being checked, tilts its head when it
+asks a diagnostic question, smiles and hops when a line checks out, and looks encouraging while teaching. Maths
+symbols drift behind the home page, and each step and topic has an icon.
+
+I chose this over a downloaded 3D model on purpose: a three.js scene plus a glTF model adds roughly 0.5–3 MB, and
+the students this is for often use low-end Android phones on mobile data. The character is a few kilobytes, needs
+no network, is hidden from screen readers (the words carry the meaning), and stops moving for anyone who has
+"reduce motion" switched on.
 
 ### Architecture
 
@@ -130,7 +199,7 @@ No database:
 
 ```
 React 18 + TypeScript + Tailwind v4 (Vite) ──/api──► FastAPI
-  useReducer state, no maths in the browser    verify/ (own parser → SymPy), domains/ (4 new topics)
+  useReducer state, no maths in the browser    verify/ (own parser → SymPy), domains/ (5 more topics)
                                                bugs/ probes/ tutor/ transfer/ demo/ vision/ (Gemini)
                                                store.py: in memory, or encrypted token (SESSION_SECRET)
 Local: Vite :5173 proxies /api to uvicorn :8000.
@@ -143,7 +212,7 @@ header. The browser sends it back with the next request. The browser cannot read
 secret, and it cannot change it: a tampered token is rejected. Tokens expire after 6 hours. The largest token
 across all ten demo journeys is 2.8 KB.
 
-## 4. The two demo students
+## 4. The demo students
 
 Both start from the same photo: question `2(x+3)=14`, working `2(x+3)=14 → 2x+3=14 → 2x=11 → x=5.5`.
 Line 2 is the first change. Lines 3 and 4 follow correctly from it.
@@ -193,6 +262,14 @@ explanation → mastery (4 turns). The confused student goes: probe → sandbox 
 drills → handoff with a topic-specific teacher note (10 turns), with the wrong rule *supported* in the ledger.
 `scripts/domain_journey.py` prints all eight journeys.
 
+**A logic error: Simple and compound interest.** Question: *Find the compound interest on ₹8000 for 2 years at
+10% per annum compounded annually* (answer ₹1680).
+
+| Student (simulated) | Attempt | What the tutor does |
+|---|---|---|
+| Quick | `A = 8000 × 1.21`, `A = 9860` ✗, `CI = 1860` | **Calculation slip** (no rule matches): "What should line 3 say?" → `A = 9680`, finishes `CI = 1680` → new problem → mastery |
+| Confused | `SI = 8000 × 10 × 2 / 100 = 1600`, `CI = 1600` | **Logic error**: "Your arithmetic in line 1 may well be right. The question is whether the method fits this situation." Probe: CI on ₹2000 at 10% for 1 year, half-yearly (simple interest predicts ₹200, the truth is ₹205) → ledger *supported* → the year-by-year bank table (no sandbox) → situation drills → worked examples → handoff. The teacher note says "Type of error: Logic error (wrong method) … start from the situation" and suggests a passbook role-play |
+
 **Two mistakes in one attempt** (typed path, `scripts/ui_repair.py`): `3(2x − 4) + 5 = 19` written as
 `6x − 4 + 5 = 19 → 6x + 1 = 19 → 6x = 18 → x = 3`.
 
@@ -229,7 +306,7 @@ attempt per topic, each with a mistake. This path is a real student, not simulat
 $ python -m pytest -q
 ........................................................................ [ 51%]
 ....................................................................     [100%]
-288 passed in 23.5s
+306 passed in 8.4s
 ```
 
 | File | What it checks | Brief cases | Result |
@@ -245,6 +322,7 @@ $ python -m pytest -q
 | `test_api.py` | full API flow; no hidden field in any response; 404/409/413/415/503; LLM failure and a leaking LLM both fall back to templates | TC29, 30 | 12 passed |
 | `test_domains.py` | **new examples, new topics**: functions off by default; unsafe input still rejected; topic recognition (12 phrasings, 6 that must *not* match); 40 line checks incl. every equivalent quadratic form, labelled AP chains, x / y midpoint lines, trig fact lines, decimals; every one of the 15 new rules detected from a typical wrong line; an unknown slip matches no rule; every rule probe-able; every sandbox claim a real counterexample; both students in all four topics; no answer in any message before mastery; typed start; strict transfer | TC09 (formula application), TC11–19, 24–26 per topic | 125 passed |
 | `test_repair.py` | **finish your own solution**: after a fix, old lines are marked to redo; correct lines are accepted one or several at a time; a copied line is not progress; a second, new mistake gets a full diagnosis and is fixed; a rule already taught gets a reminder first, then a full diagnosis if that fails; an incomplete attempt is finished, not rejected; stuck → hand-off, then the worked solution (only after the session, marked as not mastery; 409 before); a correct but unsimplified last line (`a10 = 3 + 9 × 4`) is not "finished"; AP fix → own solution | TC05, TC17–19 | 10 passed |
+| `test_interest.py` | **logic vs calculation errors**: four phrasings recognised (₹ / Rs, `5,000`, months, half-yearly); the right method written three ways (formula, year by year, with ₹ and commas) all check out; each logic error found and typed `method` (simple for compound, amount for interest even when unlabelled, half-yearly ignored, months as years); a slip matches no rule and is typed `calculation`; R not divided by 100 is a `rule` error; a logic error starts with "Your arithmetic may well be right…" and is taught from the situation table, not the sandbox; both students end as expected, the answer never leaks, the teacher note names the type | new examples | 16 passed |
 | `test_stateless.py` | Vercel mode: memory wiped before **every** request, all 10 journeys still finish; no token → 404; a tampered token → 404; the token is unreadable without the secret | deployment | 13 passed |
 
 ### 6.2 Synthetic evaluation
@@ -272,6 +350,7 @@ optimistic by construction. They say nothing about real students or learning gai
 | **Production** in Edge: all UI checks above, plus a real student uploading two photos (live Gemini on Vercel) | simulated + real flow | **Passed** |
 | **Production photos for the new topics** (`scripts/photo_domains.py`): one photo pair per topic, each with a known mistake | real API, **synthetic images** | **First run 3/4.** Quadratic, AP and coordinates were read exactly (confidence 0.98–0.99) and the right line and wrong rule were found. Trig failed: Gemini wrote `4 sin 30 deg cos 60 deg`, `x` for ×, and LaTeX `\sqrt{3}`, so the topic was missed. I fixed the readers and the prompt and added regression tests. **Second run 4/4** |
 | **Finish your own solution** in Edge at 390 and 1440 px: two mistakes in one attempt, both fixed, own solution finished, new problem reached; then a stuck student, hand-off and "Show me the full solution" (`scripts/ui_repair.py`) | typed, my input | **Passed.** No console errors |
+| Livelier UI and the interest topic in Edge at 390 and 1440 px (`scripts/ui_lively.py`): home with the tutor character, the confused interest student through to the summary | simulated | **Passed.** "Logic error" chip and situation table shown; no overflow, no console errors |
 | A real (non-simulated) student: upload two photos, type every answer incl. an off-topic reply and a copied line (`scripts/ui_typed.py`) | real flow, my input | **Passed.** Reached mastery; no "simulated" badge |
 | Live Gemini transcription of a sample photo (`scripts/photo_check.py`) | real API, **synthetic image** | **Passed.** Question + 4/4 lines read exactly, confidence 0.98–0.99. The image uses a handwriting-style *font*, not real handwriting |
 | Live Gemini phrasing for both students, `DEMO_MODE=false` (`scripts/live_phrase_check.py`) | real API, simulated students | **Passed safety.** 13 LLM messages + 2 template fallbacks (free-tier rate limit hit); 0 leaks, 0 messages with ≠ 1 question. Wording was repetitive |
@@ -288,7 +367,13 @@ mission.
 
 - **Real handwriting is unmeasured.** Messy writing, fractions and crossed-out work will misread. The confirm
   step is the safety net, and it relies on the student noticing.
-- **Scope:** five narrow topics. No word problems (where the error is in the *modelling*), no proofs or
+- **Logic errors are only modelled for interest.** In any other word problem ("a train travels…") a wrong method
+  is not recognised, because those topics are not supported at all. Inside interest, the four method rules are
+  the only logic errors known; another wrong method falls to "no known pattern".
+- **Some logic errors give the same number as the right method.** For 1 year compounded annually, simple and
+  compound interest are equal, so a student who used the wrong method cannot be caught on that question. The
+  probe uses a different question to tell them apart, but the original attempt is graded as correct.
+- **Scope:** six narrow topics. No other word problems (where the error is in the *modelling*), no proofs or
   trigonometric identities, no angles other than 0°, 30°, 45°, 60°, 90°. AP covers only the n-th term and the sum
   of n terms; coordinate geometry only distance, midpoint and section formula; quadratics need a real equation
   in x (no "the product of two consecutive numbers is 182").
@@ -298,7 +383,7 @@ mission.
 - **Topic recognition is by keywords and patterns.** An unusual wording ("the term after 17 in …") is not
   recognised and falls back to the linear checker, which then cannot read the lines. The student sees "I could
   not read line 1" rather than a wrong grade.
-- **22 wrong rules, one per line.** A line with two combined mistakes, or a rule not in the library, falls to
+- **29 wrong rules, one per line.** A line with two combined mistakes, or a rule not in the library, falls to
   "no known pattern"; the tutor then asks about the step itself.
 - **The vision model's notation varies.** The trig photo above came back with "deg", "x" for times and LaTeX. The
   readers now accept these, but other notations will appear with real photos.
@@ -322,11 +407,15 @@ mission.
 ## 8. What I would do next
 
 1. Collect real Class 10 working and **mine the wrong-rule library from it**, instead of from textbooks.
-2. Measure transcription on 50 real photos, line by line.
-3. A small study: does verified transfer today predict success a week later?
-4. A teacher view that groups students by the rule they hold.
-5. Hindi and other regional languages.
-6. Track confidence over sessions (confident-but-wrong is the most useful flag a teacher can get).
+2. **Logic errors in more word problems** (speed–distance–time, profit and loss, mixtures): read the question into
+   a small situation model, so "used the wrong method" can be found outside interest. Ask "what does the question
+   want?" as the first line whenever a student's answer is a different quantity.
+3. Measure transcription on 50 real photos, line by line.
+4. A small study: does verified transfer today predict success a week later?
+5. A teacher view that groups students by the rule they hold, and by kind of mistake (a class full of logic
+   errors needs a different lesson from a class full of slips).
+6. Hindi and other regional languages (the tutor character already carries no English text).
+7. Track confidence over sessions (confident-but-wrong is the most useful flag a teacher can get).
 
 ## 9. Setup and run
 
@@ -340,7 +429,7 @@ python -m venv .venv
 $env:PYTHONUTF8 = '1'                  # precaution: read source files as UTF-8 on Windows
 pip install -r requirements.txt
 Copy-Item ..\.env.example .env        # GEMINI_API_KEY + GEMINI_MODEL are needed only for photo upload
-python -m pytest -q                   # 288 passed
+python -m pytest -q                   # 306 passed
 python eval_synthetic.py
 uvicorn main:app --port 8000
 
@@ -377,8 +466,11 @@ npx vercel env add SESSION_SECRET production    # a long random string
 npx vercel --prod
 ```
 
-The checks in `scripts/` need the app running. `ui_check.py` and `ui_typed.py` also need `pip install playwright`
-and Microsoft Edge.
+The checks in `scripts/` need the app running. The `ui_*.py` browser checks also need `pip install playwright`
+and Microsoft Edge; set `MANAN_URL` to check a deployment instead of `http://localhost:5173/`.
+
+**What is not in the repository:** `backend/.env` (the API key), virtual environments, `node_modules`, build
+output and screenshots are all git-ignored. `.env.example` lists every setting with empty values.
 
 ## 10. Deviations from the original specification
 
@@ -396,6 +488,8 @@ listed below, each kept small:
 | The confirm screen strips "Solve:" from the question | See Section 7; otherwise the leak guard loses the final answer. It keeps whole sentences ("Find the 10th term …"), which the new topics need |
 | Four new topics in `backend/domains/`; `policy.py` hands non-linear sessions to `domains/engine.py` | The user asked for more of Class 10 maths. The linear path and its 140 tests are unchanged |
 | New phase `repair` (`backend/tutor/repair.py`), new move type `repair`, new endpoint `POST /api/solution` (only after the session ends) and new summary fields (`original_steps`, `corrected_solution`, `partial_solution`, `errors`, …) | The student asked to finish the problem they came with, not only to fix one line |
+| New topic `backend/domains/interest.py`; `error_type` on each rule and hypothesis; a "finished, but answers a different quantity" check in `domains/engine.py` | To tell logic errors from calculation errors, as asked |
+| `lucide-react` icons; new `TutorAvatar.tsx` and `MathBackdrop.tsx` | A livelier tutor, at a few KB (Section 3.3) |
 | `backend/api/` renamed to `backend/web/` | On Vercel the root `api/` folder holds the serverless function; the same package name would clash |
 | `store.py` encrypted-token mode, `api.ts` sends the token back, a header middleware in `main.py` | Serverless hosting keeps no memory between requests |
 | New endpoints `POST /api/start` (typed working) and `GET /api/topics`; `topic` on `/api/demo/start`; `domain` on start responses | Typed path and topic picker |

@@ -115,6 +115,15 @@ def verify_lines(dom: Domain, texts: list[str], p: Problem) -> DomainVerify:
                     and dom.is_final_form(texts[last_i]))
     if not final_ok and isinstance(ans, tuple) and {'x', 'y'} <= matched_q and first is None:
         final_ok = True                          # x and y found on separate lines
+    if (first is None and final is not None and final.status == 'ok' and not final_ok
+            and dom.is_final_form(texts[last_i]) and not same_value(final.value, ans, True)
+            and any(dom.applies(r, p) and same_value(final.value, dom.predicted_answer(r, p), True)
+                    for r in dom.rules)):
+        # every line is right, but the last one answers a different question (the amount, not the
+        # interest): a logic error at the end, not a calculation error
+        first = last_i
+        statuses[last_i] = 'first_error'
+        checks[last_i] = LineCheck('wrong', final.value, 'ans', final.values)
     return DomainVerify(statuses, first, final_ok, checks)
 
 
@@ -230,7 +239,11 @@ def diagnose_at(s: Session, chk: 'LineCheck', fe: int) -> str:
     s.concept = dom.rules[s.target_bug].concept if s.target_bug else next(iter(dom.drills))
     s.bug_hits += [{'where': f'line {fe + 1}', 'bug_id': b} for b in bug_ids]
     s.phase = 'diagnose'
-    return next_probe_or_locate(s)
+    lead = ''
+    if s.target_bug and dom.rules[s.target_bug].error_type == 'method':
+        lead = (f'Your arithmetic in line {fe + 1} may well be right. The question is whether the method fits '
+                f'this situation.')
+    return next_probe_or_locate(s, lead)
 
 
 # ================================================================ probes
@@ -254,20 +267,20 @@ def choose_probe(s: Session, dom: Domain, p: Problem):
     return None if best is None else best[1:]
 
 
-def next_probe_or_locate(s: Session) -> str:
+def next_probe_or_locate(s: Session, lead: str = '') -> str:
     P = _policy()
     dom, p = _dom(s)
     chosen = choose_probe(s, dom, p)
     if chosen is None:
         s.phase = 'teach'
-        return P._send(s, locate_move(s))
+        return P._send(s, locate_move(s), lead)
     pid, inst, preds = chosen
     s.asked_probes.append(pid)
     s.pending_preds = {k: fmt_value(v) for k, v in preds.items()}
     item = _item(inst, dom)
     mv = Move(type='probe', payload={'ask': item.ask, 'probe_id': pid, 'kind': 'evaluate', 'expr': inst.text,
                                      'env': {}}, check=item)
-    return P._send(s, mv)
+    return P._send(s, mv, lead)
 
 
 def apply_evidence(s: Session, dom: Domain, inst: Problem, preds: dict, v) -> None:
@@ -325,9 +338,10 @@ def rung_move(s: Session) -> Move:
                     payload={'claim': c['claim'], 'claim_display': c['display'], 'values': c['values'],
                              'result': result, 'ask': item.ask, 'attempt': s.fails_on_rung + 1}, check=item)
     if rung == 'representation':
+        method = bool(s.target_bug in dom.rules and dom.rules[s.target_bug].error_type == 'method')
         return Move(type='representation',
                     payload={'views': dom.representation(p, s.target_bug), 'ask': item.ask,
-                             'attempt': s.fails_on_rung + 1}, check=item)
+                             'attempt': s.fails_on_rung + 1, 'situation': method}, check=item)
     if rung == 'prerequisite':
         drills = dom.drills.get(s.concept, [])
         if s.drill_index < len(drills):

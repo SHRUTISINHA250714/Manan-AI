@@ -7,6 +7,7 @@ import RepresentationTabs, { type Views } from './RepresentationTabs';
 import Sandbox from './Sandbox';
 import Spinner from './Spinner';
 import TransferCard from './TransferCard';
+import TutorAvatar, { moodFor } from './TutorAvatar';
 
 interface Props {
   chat: ChatItem[];
@@ -193,7 +194,13 @@ export default function TutorChat(props: Props) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className={sectionLabel}>Tutor</h2>
+        <div className="flex items-center gap-2.5">
+          <TutorAvatar size={52} mood={moodFor({ loading, moveType: move?.type, lastTutor: lastTutor >= 0 ? chat[lastTutor].text : '' })} />
+          <div>
+            <h2 className={sectionLabel}>Manan · your tutor</h2>
+            <p className="text-xs text-slate-500" aria-live="polite">{loading ? 'Checking your line…' : move?.type === 'probe' ? 'Testing an idea' : 'Listening'}</p>
+          </div>
+        </div>
         {ladder && (
           <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
             Approach {rung + 1} of 4 · {RUNG_LABEL[move!.type]}
@@ -203,10 +210,11 @@ export default function TutorChat(props: Props) {
 
       <div className="min-h-0 flex-1 space-y-3 lg:overflow-y-auto lg:pr-1" aria-live="polite" aria-relevant="additions">
         {chat.map((c, i) => c.from === 'tutor' ? (
-          <div key={i} ref={i === lastTutor ? lastTutorRef : undefined} className="fade-in flex scroll-mt-20 lg:scroll-mt-2">
+          <div key={i} ref={i === lastTutor ? lastTutorRef : undefined} className="fade-in flex items-start gap-2 scroll-mt-20 lg:scroll-mt-2">
+            <TutorAvatar size={28} still className="mt-1 hidden sm:inline-block" />
             <div className={`max-w-[92%] rounded-2xl rounded-tl-sm border border-indigo-100 bg-indigo-50 px-3.5 py-2.5 text-slate-900 ${
               i === lastTutor ? 'text-base' : 'text-sm text-slate-700'}`}>
-              <p className="mb-0.5 text-xs font-semibold text-indigo-700">Tutor</p>
+              <p className="mb-0.5 text-xs font-semibold text-indigo-700">Manan</p>
               <p className="whitespace-pre-line">{c.text}</p>
             </div>
           </div>

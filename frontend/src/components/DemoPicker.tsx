@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Persona, Topic } from '../types';
 import { focusRing } from '../ui';
+import { Equal, Grid3x3, IndianRupee, ListOrdered, Sigma, Superscript, Triangle } from 'lucide-react';
 import Maths from './Maths';
 
 interface Props { onStart: (persona: Persona, topic: Topic) => void; disabled?: boolean }
@@ -11,7 +12,12 @@ const TOPICS: { id: Topic; label: string; question: string }[] = [
   { id: 'ap', label: 'AP', question: 'Find the 10th term of the AP 3, 7, 11, ...' },
   { id: 'coord', label: 'Coordinates', question: 'Find the distance between (2, 3) and (5, 7)' },
   { id: 'trig', label: 'Trigonometry', question: '2 sin 30 + tan 60 cos 30' },
+  { id: 'interest', label: 'Interest (logic errors)', question: 'Find the compound interest on ₹8000 for 2 years at 10% p.a.' },
 ];
+
+const ICONS: Record<Topic, typeof Sigma> = {
+  linear: Equal, quadratic: Superscript, ap: ListOrdered, coord: Grid3x3, trig: Triangle, interest: IndianRupee,
+};
 
 const OPTIONS: { persona: Persona; title: string; body: string }[] = [
   { persona: 'quick', title: 'Quick student (simulated)', body: 'Made a slip. Watch the tutor confirm it, then check understanding on a new problem.' },
@@ -34,6 +40,7 @@ export default function DemoPicker({ onStart, disabled }: Props) {
             className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${focusRing} ${
               topic === t.id ? 'border-violet-500 bg-violet-50 text-violet-900' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}
           >
+            {(() => { const I = ICONS[t.id]; return <I aria-hidden="true" className="mr-1.5 inline h-4 w-4 -translate-y-px" />; })()}
             {t.label}
           </button>
         ))}

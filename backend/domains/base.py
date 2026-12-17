@@ -50,6 +50,8 @@ class Rule:
     concept: str                               # prerequisite concept for drills
     kinds: tuple                               # problem kinds the rule applies to
     claim: Optional[dict] = None               # sandbox claim {'claim','display','values'} or None
+    error_type: str = 'rule'                   # 'rule': a misremembered rule or formula
+                                               # 'method': a LOGIC error, the method does not fit the situation
 
 
 @dataclass

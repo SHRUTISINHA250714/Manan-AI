@@ -10,13 +10,15 @@ from typing import Optional
 from domains.ap import DOMAIN as AP
 from domains.base import Domain, Problem
 from domains.coord import DOMAIN as COORD
+from domains.interest import DOMAIN as INTEREST
 from domains.quadratic import DOMAIN as QUAD
 from domains.trig import DOMAIN as TRIG
 
-DOMAINS: dict[str, Domain] = {d.name: d for d in (TRIG, COORD, AP, QUAD)}
-TOPICS = ['linear', 'quadratic', 'ap', 'coord', 'trig']
+DOMAINS: dict[str, Domain] = {d.name: d for d in (INTEREST, TRIG, COORD, AP, QUAD)}
+TOPICS = ['linear', 'quadratic', 'ap', 'coord', 'trig', 'interest']
 TOPIC_TITLES = {'linear': 'Linear equations', 'quadratic': QUAD.title, 'ap': AP.title,
-                'coord': COORD.title, 'trig': TRIG.title}
+                'coord': COORD.title, 'trig': TRIG.title,
+                'interest': INTEREST.title}
 
 
 def detect(question: str) -> Optional[Problem]:
@@ -32,6 +34,27 @@ def detect(question: str) -> Optional[Problem]:
 
 def get(name: str) -> Domain:
     return DOMAINS[name]
+
+
+ERROR_TYPE_TITLES = {'calculation': 'Calculation slip', 'rule': 'Rule error',
+                     'method': 'Logic error (wrong method)', 'basics': 'Gap in the basics'}
+
+
+def error_type_of(hyp_id: str) -> str:
+    """calculation: the method is right, a number is wrong. rule: a misremembered rule or formula.
+    method: a LOGIC error, every number right for a method that does not fit the situation."""
+    if hyp_id == 'slip':
+        return 'calculation'
+    if hyp_id == 'prerequisite':
+        return 'basics'
+    for d in DOMAINS.values():
+        if hyp_id in d.rules:
+            return d.rules[hyp_id].error_type
+    return 'rule'
+
+
+def typed(hyps: list) -> list:
+    return [h.model_copy(update={'error_type': error_type_of(h.id)}) for h in hyps]
 
 
 def rule_label(bug_id: str) -> Optional[str]:

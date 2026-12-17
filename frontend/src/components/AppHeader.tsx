@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Persona } from '../types';
 import { btnGhost, btnSmall } from '../ui';
+import TutorAvatar from './TutorAvatar';
 
 interface Props {
   persona: Persona | null;
@@ -18,7 +19,7 @@ export default function AppHeader({ persona, canRestart, confirmRestart, onResta
     <header className="border-b border-slate-200 bg-white px-4 sm:px-6">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 py-3">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-lg font-bold text-white">M</span>
+          <TutorAvatar size={40} still />
           <div className="min-w-0">
             <p className="whitespace-nowrap text-base font-bold tracking-tight text-slate-900">MANAN AI</p>
             <p className="hidden truncate text-xs text-slate-500 sm:block">Understand the thinking behind every answer</p>

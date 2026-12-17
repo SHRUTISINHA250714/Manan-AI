@@ -141,6 +141,9 @@ def template(move: Move, s: Session) -> str:
     if t == 'representation':
         if p['attempt'] > 1:
             return f'{_tone(s)}Try a fresh one with the views in mind. {p["ask"]} What do you get?'
+        if p.get('situation'):
+            return (f'{_tone(s)}Before any formula, picture the situation. The table follows the money year by '
+                    f'year; look at what the interest is worked out on each time. {p["ask"]} What do you get?')
         shows = ('the symbols, a number table and blocks all show' if p.get('views', {}).get('blocks')
                  else 'the symbols and a number table both show')
         return f'{_tone(s)}Let us look at it another way: {shows} the same thing. {p["ask"]} What do you get?'

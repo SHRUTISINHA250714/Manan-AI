@@ -39,6 +39,7 @@ class Hypothesis(BaseModel):
     uncertainty: Literal['high', 'medium', 'low'] = 'high'
     probe_hits: int = 0            # observations that matched this hypothesis' prediction
     probe_misses: int = 0          # observations that contradicted it
+    error_type: str = ''           # calculation | rule | method (logic) | basics: filled when sent
 
 
 class CheckItem(BaseModel):
@@ -114,7 +115,7 @@ SERVER_ONLY_FIELDS = {'correct_step', 'correct_final', 'twin', 'pending_preds', 
 # ---------- request bodies ----------
 class DemoStartReq(BaseModel):
     persona: Literal['quick', 'confused']
-    topic: Literal['linear', 'quadratic', 'ap', 'coord', 'trig'] = 'linear'
+    topic: Literal['linear', 'quadratic', 'ap', 'coord', 'trig', 'interest'] = 'linear'
 
 
 class TypedStartReq(BaseModel):

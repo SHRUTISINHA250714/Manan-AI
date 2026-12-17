@@ -10,7 +10,10 @@ export type MoveType =
   | 'probe' | 'locate' | 'counterexample' | 'representation' | 'prerequisite'
   | 'faded_example' | 'repair' | 'transfer' | 'teachback' | 'handoff';
 export type Persona = 'quick' | 'confused';
-export type Topic = 'linear' | 'quadratic' | 'ap' | 'coord' | 'trig';
+export type Topic = 'linear' | 'quadratic' | 'ap' | 'coord' | 'trig' | 'interest';
+/** calculation: right method, a number went wrong. rule: a misremembered rule or formula.
+ *  method: a LOGIC error, right numbers for a method that does not fit the situation. */
+export type ErrorType = 'calculation' | 'rule' | 'method' | 'basics' | '';
 export interface TopicInfo { id: Topic; title: string; question: string; sample: string[] }
 
 export interface Step { idx: number; text: string; latex: string; confidence: number; status: StepStatus }
@@ -19,6 +22,7 @@ export interface Hypothesis {
   id: string; label: string; source: 'bug_match' | 'baseline';
   state: HypState; supports: string[]; weakens: string[];
   uncertainty: 'high' | 'medium' | 'low'; probe_hits: number; probe_misses: number;
+  error_type?: ErrorType;
 }
 
 export interface Move { type: MoveType; payload: Record<string, any> }
@@ -62,7 +66,7 @@ export interface Summary {
   repair_complete: boolean; errors: FoundError[]; solution_available: boolean; solution_shown: boolean;
 }
 
-export interface FoundError { line: number; text: string; rules: string[]; labels: string[] }
+export interface FoundError { line: number; text: string; rules: string[]; labels: string[]; type?: ErrorType }
 export interface WorkedStep { line: string; reason: string }
 export interface SolutionResponse { steps: WorkedStep[]; note: string }
 

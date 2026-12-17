@@ -1,10 +1,46 @@
+# ---- secrets: never commit. Only .env.example (empty values) is tracked.
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*secret*.json
+credentials*.json
+service-account*.json
+
+# ---- Python
 .venv/
+venv/
+env/
 __pycache__/
+*.py[cod]
+*.egg-info/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---- Node / frontend build
 node_modules/
 dist/
-*.log
+frontend/.vite/
+*.tsbuildinfo
+
+# ---- runtime data (session dumps may contain student work)
 sessions.json
+*.sqlite
+*.db
+uploads/
+
+# ---- local tool output
+*.log
 scripts/shots/
 .vercel
+
+# ---- editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Hypothesis } from '../types';
-import { HYP_STATE, struggleWord } from '../status';
+import { ERROR_TYPE, HYP_STATE, struggleWord } from '../status';
 import { sectionLabel } from '../ui';
 
 interface Props { ledger: Hypothesis[]; ledgerNote: string; struggle?: number }
@@ -55,6 +55,11 @@ export default function EvidenceLedger({ ledger, ledgerNote, struggle }: Props) 
                   <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold transition-colors duration-300 ${s.chip}`}>{s.label}</span>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
+                  {h.error_type && ERROR_TYPE[h.error_type] && (
+                    <span title={ERROR_TYPE[h.error_type].hint} className={`mr-1.5 inline-block rounded-full border px-1.5 py-px text-[11px] font-semibold ${ERROR_TYPE[h.error_type].chip}`}>
+                      {ERROR_TYPE[h.error_type].label}
+                    </span>
+                  )}
                   {h.source === 'bug_match' ? 'Matched rule' : 'Baseline explanation'} · uncertainty {h.uncertainty}
                 </p>
                 <EvidenceList items={h.supports} sign="+" />

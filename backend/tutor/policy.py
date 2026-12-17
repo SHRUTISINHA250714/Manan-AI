@@ -63,9 +63,14 @@ def _say(s: Session, msg: str) -> str:
 def update(s: Session, message: str, **extra) -> Update:
     pm = s.pending_move
     return Update(session_id=s.id, phase=s.phase, steps=s.steps, first_error=s.first_error,
-                  ledger=s.hypotheses, ledger_note=s.ledger_note,
+                  ledger=_typed(s.hypotheses), ledger_note=s.ledger_note,
                   move=PublicMove(type=pm.type, payload=pm.payload) if pm else None,
                   message=message, struggle=s.struggle, rung=s.rung, **extra)
+
+
+def _typed(hyps):
+    from domains import typed
+    return typed(hyps)
 
 
 def new_session(session_id: str, question: str, lines: list[dict], persona: Optional[str] = None) -> Session:

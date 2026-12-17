@@ -304,9 +304,9 @@ def test_editing_the_question_at_confirm_switches_topic():
     assert u['phase'] == 'transfer' and u['first_error'] is None
 
 
-def test_topics_endpoint_lists_all_five():
+def test_topics_endpoint_lists_all_six():
     t = c.get('/api/topics').json()
-    assert [x['id'] for x in t] == ['linear', 'quadratic', 'ap', 'coord', 'trig']
+    assert [x['id'] for x in t] == ['linear', 'quadratic', 'ap', 'coord', 'trig', 'interest']
 
 
 # ------------------------------------------------------------------ strict mastery on transfer

@@ -6,6 +6,8 @@ import { btnPrimary, btnSmall, card, sectionLabel } from '../ui';
 import EvidenceLedger from './EvidenceLedger';
 import Maths from './Maths';
 import TeacherNote from './TeacherNote';
+import TutorAvatar from './TutorAvatar';
+import { ERROR_TYPE } from '../status';
 
 interface Props { summary: Summary; onRestart: () => void }
 
@@ -74,6 +76,9 @@ function YourSolution({ s }: { s: Summary }) {
                 <span className="font-semibold text-slate-900">Line {e.line}:</span>
                 <Maths text={e.text} />
                 <span className="text-slate-600">· {e.labels[0] ?? 'no known pattern; worked on the step itself'}</span>
+                {e.type && ERROR_TYPE[e.type] && (
+                  <span title={ERROR_TYPE[e.type].hint} className={`rounded-full border px-2 py-px text-xs font-semibold ${ERROR_TYPE[e.type].chip}`}>{ERROR_TYPE[e.type].label}</span>
+                )}
               </li>
             ))}
           </ol>
@@ -147,6 +152,7 @@ export default function SummaryView({ summary: s, onRestart }: Props) {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4">
       <section className={`rounded-2xl border p-5 sm:p-6 ${mastered ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'}`}>
+        <TutorAvatar size={72} mood={mastered ? 'happy' : 'encourage'} className="float-right -mt-1 ml-3" />
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${mastered ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'}`}>
             {mastered ? 'Mastery verified' : handoff ? 'Handed to a teacher' : 'In progress'}

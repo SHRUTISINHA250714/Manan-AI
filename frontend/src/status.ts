@@ -30,3 +30,15 @@ export const RUNG_LABEL: Record<string, string> = {
 export function struggleWord(n: number): string {
   return n >= 3 ? 'high' : n >= 1 ? 'medium' : 'low';
 }
+
+/** How the three kinds of mistake are shown. A logic error is the one re-checking arithmetic cannot find. */
+export const ERROR_TYPE: Record<string, { label: string; chip: string; hint: string }> = {
+  calculation: { label: 'Calculation slip', chip: 'border-sky-200 bg-sky-50 text-sky-800',
+    hint: 'The method fits; a number went wrong.' },
+  rule: { label: 'Rule error', chip: 'border-rose-200 bg-rose-50 text-rose-800',
+    hint: 'A rule or formula is misremembered.' },
+  method: { label: 'Logic error', chip: 'border-amber-300 bg-amber-50 text-amber-900',
+    hint: 'The numbers are right for a method that does not fit the situation.' },
+  basics: { label: 'Gap in the basics', chip: 'border-slate-200 bg-slate-100 text-slate-700',
+    hint: 'Something earlier is not yet secure.' },
+};
