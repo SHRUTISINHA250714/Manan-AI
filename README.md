@@ -272,12 +272,13 @@ from the matcher's own rules, so they say nothing about real students.
 | The misread question on a photo (an 8 written as 3) | **Passed** up to the question; the retype step couldn't finish because Gemini was overloaded (covered by unit tests) |
 | A mistake no rule knows, typed on the live site | **Passed**: ledger shows the AI-proposed, maths-checked rule |
 | Two mistakes in one attempt, both fixed, own solution finished | **Passed** |
-| A photo of **real handwriting** | **Not run yet** |
+| Photos of **real handwriting** (my own: a linear equation, a quadratic and a word problem) | **Passed**: all 3 read correctly and checked, shown in the demo video. Accuracy is not yet measured on a larger set |
 | A **real Class 10 student** | **Not run** |
 
 ## 7. Where it still fails
 
-- **Real handwriting and real students are untested.** Messy writing and crossed-out work will misread; the confirm
+- **Real handwriting is only lightly tested, and real students are untested.** Three of my own handwritten
+  photos read correctly; that is not a measured accuracy. Messy writing and crossed-out work will misread; the confirm
   step relies on the student noticing. There is no evidence of learning gains.
 - **The misread check catches one swapped character per line.**
 - **Logic errors are modelled only for interest and three word-problem families.** Train, boat or mixture problems
