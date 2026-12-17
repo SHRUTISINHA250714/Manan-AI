@@ -48,6 +48,12 @@ class Persona:
         return self._confused(move, correct)
 
     def _quick(self, move: Move, correct) -> str:
+        if move.type == 'repair':
+            if self.kind == 'quick':                 # knows the method: finishes from the last line that checks out
+                from tutor.repair import linear_solution
+                prev = (move.payload.get('accepted') or [move.payload['question']])[-1]
+                return '\n'.join(t for t, _ in linear_solution(prev)) or 'idk'
+            return 'idk'
         if move.type == 'teachback':
             m = re.match(r'(\d+)\(x [+-] (\d+)\)', move.payload['statement'])
             if m:

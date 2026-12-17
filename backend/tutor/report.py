@@ -65,6 +65,18 @@ def teacher_note(s: Session) -> str:
     if s.drill_results:
         lines.append('Prerequisite drills: ' + '; '.join(
             f'{d["ask"]} {"passed" if d["passed"] else "not passed"}' for d in s.drill_results) + '.')
+    errs = errors_found(s)
+    if len(errs) > 1:
+        lines.append('Mistakes worked on, in order: ' + '; '.join(
+            f'line {e["line"]} "{e["text"]}"' + (f' ({", ".join(e["labels"])})' if e.get('labels') else '')
+            for e in errs) + '.')
+    if s.repair_complete:
+        lines.append('The student finished their own solution with every line checked: '
+                     + ' | '.join(s.corrected_solution) + '.')
+    elif s.repair_lines:
+        lines.append('Own solution reached (all lines checked): ' + ' | '.join(s.repair_lines) + '; not finished.')
+    if s.solution_shown:
+        lines.append('The worked solution was shown to the student after the session ended.')
     for t in s.transfer_attempts:
         lines.append(f'Transfer {t["problem"]}: steps valid {t["valid_steps"]}, final answer correct {t["final_correct"]}.')
     if s.domain != 'linear':
@@ -84,6 +96,19 @@ def _mission(s: Session) -> list[dict]:
     return make_mission(s.id)
 
 
+def errors_found(s: Session) -> list[dict]:
+    """Every mistake worked on in this problem, in order (archived ones plus the current one)."""
+    out = list(s.past_errors)
+    fe = s.first_error
+    if fe is not None and s.steps and fe < len(s.steps):
+        cur = {'line': fe + 1, 'text': s.steps[fe].text,
+               'rules': [h.id for h in s.hypotheses if h.source == 'bug_match'],
+               'labels': [h.label for h in s.hypotheses if h.source == 'bug_match']}
+        if not any(e['line'] == cur['line'] and e['text'] == cur['text'] for e in out):
+            out.append(cur)
+    return out
+
+
 def build_summary(s: Session) -> dict:
     outcome = 'mastered' if s.mastered and s.phase in ('teachback', 'mastered') else \
               'handoff' if s.phase == 'handoff' else 'in_progress'
@@ -100,6 +125,13 @@ def build_summary(s: Session) -> dict:
         'teachback': s.teachback,
         'mission': (_mission(s) if outcome == 'mastered' else []),
         'domain': s.domain,
+        'original_steps': s.original_steps,
+        'corrected_solution': s.corrected_solution if s.repair_complete else [],
+        'partial_solution': [] if s.repair_complete else s.repair_lines,
+        'repair_complete': s.repair_complete,
+        'errors': errors_found(s),
+        'solution_available': outcome in ('handoff', 'mastered'),
+        'solution_shown': s.solution_shown,
         'pattern': recurring_pattern(s),
         'confidence_flags': confidence_flags(s),
         'teacher_note': teacher_note(s) if outcome == 'handoff' else None,

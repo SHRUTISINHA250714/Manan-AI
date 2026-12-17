@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import type { MissionItem, Summary } from '../types';
+import type { MissionItem, SolutionResponse, Summary } from '../types';
+import { api } from '../services/api';
 import { HYP_STATE } from '../status';
 import { btnPrimary, btnSmall, card, sectionLabel } from '../ui';
 import EvidenceLedger from './EvidenceLedger';
@@ -23,6 +24,100 @@ function Yes({ ok, label }: { ok: boolean; label: string }) {
       ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-100 text-slate-600'}`}>
       <span aria-hidden="true">{ok ? '✓' : '–'}</span>{label}: {ok ? 'yes' : 'no'}
     </span>
+  );
+}
+
+function YourSolution({ s }: { s: Summary }) {
+  const done = s.repair_complete;
+  const lines = done ? s.corrected_solution : s.partial_solution;
+  const original = s.original_steps ?? [];
+  if (!lines.length && !original.length) return null;
+  const changed = (line: string, i: number) => (original[i] ?? '').replace(/\s/g, '') !== line.replace(/\s/g, '');
+  return (
+    <Section title={done ? 'Your solution, finished' : 'Your solution so far'}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <p className="mb-1 text-xs font-semibold text-slate-500">What you wrote first</p>
+          <ol className="space-y-1">
+            {original.map((line, i) => {
+              const err = s.errors.find((e) => e.line === i + 1 && e.text === line);
+              return (
+                <li key={i} className={`flex items-baseline gap-2 rounded-md px-1 ${err ? 'bg-amber-50 ring-1 ring-amber-200' : ''}`}>
+                  <span className="w-5 shrink-0 text-xs text-slate-400">{i + 1}</span>
+                  <span className={err ? 'text-amber-900' : 'text-slate-700'}><Maths text={line} /></span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+        <div>
+          <p className="mb-1 text-xs font-semibold text-slate-500">{done ? 'Your corrected solution (every line checked)' : 'Lines that check out so far'}</p>
+          <ol className="space-y-1">
+            {lines.map((line, i) => (
+              <li key={i} className={`flex items-baseline gap-2 rounded-md px-1 ${changed(line, i) ? 'bg-emerald-50 ring-1 ring-emerald-200' : ''}`}>
+                <span className="w-5 shrink-0 text-xs text-slate-400">{i + 1}</span>
+                <span className="text-slate-900"><Maths text={line} /></span>
+                <span className="text-xs text-emerald-700" aria-hidden="true">✓</span>
+              </li>
+            ))}
+          </ol>
+          {!done && <p className="mt-2 text-sm text-slate-600">Not finished yet. A teacher can pick it up from here.</p>}
+        </div>
+      </div>
+      {done && <p className="mt-3 text-sm text-slate-700">You wrote every one of these lines yourself. Highlighted lines are the ones you changed.</p>}
+      {s.errors.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-1 text-xs font-semibold text-slate-500">{s.errors.length > 1 ? 'Mistakes we worked on, in order' : 'The mistake we worked on'}</p>
+          <ol className="space-y-1 text-sm text-slate-700">
+            {s.errors.map((e, i) => (
+              <li key={i} className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-semibold text-slate-900">Line {e.line}:</span>
+                <Maths text={e.text} />
+                <span className="text-slate-600">· {e.labels[0] ?? 'no known pattern; worked on the step itself'}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function FullSolution({ sessionId, shown }: { sessionId: string; shown: boolean }) {
+  const [sol, setSol] = useState<SolutionResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const load = async () => {
+    setBusy(true); setErr('');
+    try { setSol(await api.solution(sessionId)); } catch (e) { setErr(e instanceof Error ? e.message : 'Could not load the solution.'); }
+    setBusy(false);
+  };
+  return (
+    <Section title="Full worked solution">
+      {!sol ? (
+        <>
+          <p className="text-sm text-slate-600">
+            {shown ? 'You have already opened this once.' : 'Try the practice mission first if you can.'} Seeing it does not count as mastery.
+          </p>
+          <button type="button" className={`${btnSmall} mt-3`} disabled={busy} onClick={load}>
+            {busy ? 'Loading…' : 'Show me the full solution'}
+          </button>
+          {err && <p className="mt-2 text-sm text-rose-700" role="alert">{err}</p>}
+        </>
+      ) : (
+        <>
+          <ol className="space-y-2">
+            {sol.steps.map((st, i) => (
+              <li key={i} className="rounded-lg border border-slate-200 p-2.5">
+                <p className="text-slate-900"><Maths text={st.line} /></p>
+                <p className="mt-0.5 text-sm text-slate-600">{st.reason}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-3 text-xs text-slate-500">{sol.note}</p>
+        </>
+      )}
+    </Section>
   );
 }
 
@@ -75,6 +170,8 @@ export default function SummaryView({ summary: s, onRestart }: Props) {
       </section>
 
       {handoff && s.teacher_note && <TeacherNote note={s.teacher_note} />}
+
+      <YourSolution s={s} />
 
       <Section title="What we tested">
         {s.misconception ? (
@@ -140,6 +237,8 @@ export default function SummaryView({ summary: s, onRestart }: Props) {
           <ol className="space-y-2">{s.mission.map((m, i) => <Mission key={m.stage} item={m} n={i + 1} />)}</ol>
         </Section>
       )}
+
+      {s.solution_available && !s.repair_complete && <FullSolution sessionId={s.session_id} shown={s.solution_shown} />}
 
       <div className="flex justify-center pt-2">
         <button type="button" className={`${btnPrimary} px-6 py-3`} onClick={onRestart}>

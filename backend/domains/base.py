@@ -240,6 +240,20 @@ def split_statements(text: str) -> list[str]:
     return [text]
 
 
+def simple_value_text(t: str) -> bool:
+    """'39', '-1/2', '3sqrt(3)/2', 'sqrt(3)/2 + 1', '(3, -5/2)': yes.  '5 × 31', '3 + 36', '10/2(4 + 27)': no.
+    A sum is only final when it contains a surd (it cannot be simplified further)."""
+    t = t.strip().replace('√', 'sqrt').replace('−', '-')
+    if t.startswith('(') and t.endswith(')') and ',' in t:
+        return all(simple_value_text(x) for x in _top_comma(t[1:-1]))
+    t = re.sub(r'(\d)\s*[*×]\s*sqrt', r'\1sqrt', t)
+    body = re.sub(r'sqrt\s*\(\s*\d+\s*\)|sqrt\s*\d+', 'R', t).replace(' ', '')
+    if re.search(r'[*×^(]', body):
+        return False
+    inner = body.lstrip('+-')
+    return not (re.search(r'[+-]', inner) and 'R' not in body)
+
+
 def label_key(label: Optional[str]) -> str:
     return re.sub(r'[\s_{}]', '', (label or '')).lower()
 
@@ -277,6 +291,16 @@ class Domain:
         """Map a written label to a quantity name; None = unlabelled/unknown (any quantity)."""
         return None
 
+    def is_final_form(self, text: str) -> bool:
+        """The line ends in a simplified value ('a10 = 39'), not an expression equal to it ('= 3 + 36')."""
+        t = _strip(text)
+        last = [x for x in t.split('=') if x.strip()]
+        if not last:
+            return False
+        part = last[-1].strip()
+        m = re.match(r'^[A-Za-z][A-Za-z0-9_]*\s*(\(.*\))$', part)
+        return simple_value_text(m.group(1) if m else part)
+
     def read_answer(self, text: str, p: Problem) -> Optional[Value]:
         """A single reply value (probe or check answer)."""
         r = self.read_line(text, p)
@@ -307,6 +331,15 @@ class Domain:
     def correct_lines(self, p: Problem) -> list[str]:
         """Correct working for p (the quick simulated student, and worked examples)."""
         return self.worked(p)
+
+    def reasons(self, p: Problem) -> list[str]:
+        """One reason per line of worked(p), shown with the full worked solution."""
+        raise NotImplementedError
+
+    def solution_steps(self, p: Problem) -> list[tuple[str, str]]:
+        lines, why = self.worked(p), self.reasons(p)
+        assert len(lines) == len(why), (p, lines, why)
+        return list(zip(lines, why))
 
     def buggy_lines(self, p: Problem, rule_id: str) -> list[str]:
         """Working as a student holding the rule would write it (the confused simulated student)."""

@@ -162,6 +162,22 @@ def transfer_submit(req: TransferReq):
         return out
 
 
+@router.post('/solution')
+def solution(req: SessionReq):
+    """The full worked solution of the ORIGINAL problem, only once the session has ended. It is logged
+    as shown and never counts as mastery."""
+    from tutor.repair import worked_solution
+    with store.lock:
+        s = _session(req.session_id)
+        if s.phase not in ('handoff', 'mastered'):
+            raise HTTPException(409, 'the worked solution is available when the session has ended')
+        steps = worked_solution(s)
+        s.solution_shown = True
+        s.answer_revealed = True
+        store.put(s)
+        return {'steps': steps, 'note': 'Shown to you, so it does not count as mastery.'}
+
+
 @router.get('/summary/{session_id}')
 def summary(session_id: str):
     return build_summary(_session(session_id))

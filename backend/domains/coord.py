@@ -199,6 +199,17 @@ class Coord(Domain):
                 f'P = (({m}×{x2} + {n}×({x1}))/{m + n}, ({m}×{y2} + {n}×({y1}))/{m + n})',
                 f'P = ({fmt_num(mx)}, {fmt_num(my)})']
 
+    def reasons(self, p: Problem) -> list[str]:
+        if p.kind == 'distance':
+            return ['Distance formula: Pythagoras on the grid (across and up are the two short sides).',
+                    'Substitute: across = x2 - x1, up = y2 - y1.',
+                    'Square each difference (a square is never negative) and add.', 'Take the square root.']
+        if p.kind == 'midpoint':
+            return ['Midpoint: the AVERAGE of the x-coordinates and of the y-coordinates.',
+                    'Substitute the two points.', 'Add, then halve, each coordinate.']
+        return ['Section formula for the ratio m : n: m goes with the SECOND point, n with the first.',
+                'Substitute the points and the ratio.', 'Work out each coordinate.']
+
     def correct_lines(self, p: Problem) -> list[str]:
         return self.worked(p)[1:]
 

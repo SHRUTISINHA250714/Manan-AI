@@ -11,11 +11,11 @@ from pydantic import BaseModel, Field
 
 StepStatus = Literal['correct', 'first_error', 'consequential', 'later_error',
                      'uncertain', 'unsupported']
-Phase = Literal['confirm', 'diagnose', 'teach', 'transfer', 'teachback',
+Phase = Literal['confirm', 'diagnose', 'teach', 'repair', 'transfer', 'teachback',
                 'mastered', 'handoff']
 HypState = Literal['open', 'leaning', 'supported', 'weakened', 'ruled_out']
 MoveType = Literal['probe', 'locate', 'counterexample', 'representation',
-                   'prerequisite', 'faded_example', 'transfer', 'teachback',
+                   'prerequisite', 'faded_example', 'repair', 'transfer', 'teachback',
                    'handoff']
 Rung = Literal['counterexample', 'representation', 'prerequisite', 'faded_example']
 LADDER: list[str] = ['counterexample', 'representation', 'prerequisite', 'faded_example']
@@ -95,6 +95,16 @@ class Session(BaseModel):
     twin: Optional[dict] = None        # server only: {'text', 'solution'}
     correct_step: str = ''             # server only, used by the leak guard
     correct_final: str = ''            # server only
+    # finishing the student's own solution (tutor/repair.py)
+    original_steps: list[str] = []     # the working exactly as confirmed
+    repair_lines: list[str] = []       # the student's own lines that check out so far
+    repair_complete: bool = False
+    corrected_solution: list[str] = [] # the finished, fully checked solution, written by the student
+    taught_rules: list[str] = []       # rules already taught: a repeat gets a short reminder first
+    past_errors: list[dict] = []       # every mistake worked on, in order
+    reminder_line: Optional[int] = None
+    repair_idk: int = 0
+    solution_shown: bool = False       # the worked solution was shown (never counts as mastery)
     created: float = 0.0
 
 

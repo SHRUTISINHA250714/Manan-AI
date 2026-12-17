@@ -1,5 +1,5 @@
 import type {
-  DemoStepResponse, Persona, SandboxResponse, StartResponse, Summary, Topic, TopicInfo, Update,
+  DemoStepResponse, Persona, SandboxResponse, StartResponse, Summary, Topic, TopicInfo, Update, SolutionResponse,
 } from '../types';
 
 const BASE = '/api';
@@ -52,5 +52,6 @@ export const api = {
     post<SandboxResponse>('/sandbox', { session_id, claim, values }),
   submitTransfer: (session_id: string, steps: string[], confidence?: number) =>
     post<Update>('/transfer/submit', { session_id, steps, confidence }),
+  solution: (session_id: string) => post<SolutionResponse>('/solution', { session_id }),
   summary: (session_id: string) => get<Summary>(`/summary/${session_id}`),
 };

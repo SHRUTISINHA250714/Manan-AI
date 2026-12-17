@@ -69,7 +69,7 @@ Burton's BUGGY; VanLehn). That is why I trust it.
 ## 3. How it works
 
 ```
-locate → hypothesise → probe → intervene → verify → transfer → hand off honestly
+locate → hypothesise → probe → intervene → verify → finish your own solution → transfer → hand off honestly
 ```
 
 | Step | What happens | Who decides |
@@ -79,8 +79,16 @@ locate → hypothesise → probe → intervene → verify → transfer → hand 
 | Hypothesise | The changed line is matched against the 7 wrong rules + 2 baselines. | Deterministic code |
 | Probe | One question where the hypotheses predict different answers. | Deterministic code |
 | Intervene | A slip → "rewrite line 2". A wrong rule → a 4-rung ladder: **test the rule in a sandbox → another view (table, blocks) → warm-up drills → worked examples**. Every rung ends in a check with a known answer. | SymPy grades every check |
+| Finish your own solution | Back to the student's **own** problem. Lines that still check out are kept (✓); lines built on the old mistake are shown struck through, to redo. The student writes the next line (or several); each is checked against the one before. A rule already taught gets a one-line reminder first; a **new** mistake starts a full diagnosis of that line (locate → probe → teach), then the student carries on. The problem is finished when the last line is the simplified answer. | SymPy |
 | Transfer | A twin problem, e.g. `3(x+4)=21`, solved line by line. | SymPy |
-| Hand off | 3 failed rungs or 2 failed transfers → honest message + teacher note. | Template, never the LLM |
+| Hand off | 3 failed rungs, 2 failed transfers, or stuck while finishing (3 × "I don't know", or more than 4 mistakes) → honest message + teacher note, including how far the own solution got. | Template, never the LLM |
+| Summary | What the student wrote first next to **their own corrected solution** (changed lines highlighted), every mistake worked on in order, the practice mission. After a hand-off, "Show me the full solution" gives every line with its reason, marked as not counting toward mastery. | Templates |
+
+**Why the student finishes their own solution, rather than being shown it.** A worked answer shown straight after the
+lesson feels like progress but tests nothing. Making the student write the remaining lines of the problem they came
+with checks the fix immediately, in context, and often catches a second mistake (e.g. a sign error when moving a term)
+that the first lesson never touched. The complete worked solution is still there, but only after the session
+ends, so it cannot replace the student's own work.
 
 **The LLM is never the authority on correctness.** Gemini does three things: transcribes photos, classifies
 the *intent* of a reply (answer, "I don't know", off-topic), and optionally rewords tutor messages. SymPy decides
@@ -149,7 +157,8 @@ the tutor really branches on their answers; they are not a recording. Press **Pl
 |---|---|---|
 | 1 | confirms transcription | ledger: wrong rule, slip, arithmetic gap (all open) → probe |
 | 2 | `9` | wrong rule *weakened*, slip *leaning* → "rewrite line 2" |
-| 3 | `2x + 6 = 14` | correct, not a copy → new problem `3(x+4)=21` |
+| 3 | `2x + 6 = 14` | correct, not a copy → back to the own problem: lines 3–4 struck through, "What is line 3?" |
+| 3b | `2x = 8`, `x = 4` | each line checked → own solution complete → new problem `3(x+4)=21` |
 | 4 | `3(x+4)=21`, `3x+12=21`, `3x=9`, `x=3` | every step checked → **mastery** → explain it |
 | 5 | "because both x and 4 get multiplied by 3" | summary + 3-problem practice mission |
 
@@ -178,10 +187,25 @@ I captured both journeys from the running app (`scripts/journey_check.py`); they
 | Coordinates | `9 + 16` written as `24` | `d = (5 − 2) + (7 − 3) = 7` | distance (1, 1) to (7, 9) (rule predicts 14, truth 10) |
 | Trigonometry | `1 + 3/2` written as `4/2` | sin 30° and cos 30° swapped | Evaluate sin 60° (rule predicts 1/2) |
 
-In every topic the quick student goes: confirm → "rewrite this line" → new problem solved with every step checked →
+In every topic the quick student goes: confirm → "rewrite this line" (their slip is on the last line, so the fix
+also finishes their own solution) → new problem solved with every step checked →
 explanation → mastery (4 turns). The confused student goes: probe → sandbox counterexample → table view → warm-up
 drills → handoff with a topic-specific teacher note (10 turns), with the wrong rule *supported* in the ledger.
 `scripts/domain_journey.py` prints all eight journeys.
+
+**Two mistakes in one attempt** (typed path, `scripts/ui_repair.py`): `3(2x − 4) + 5 = 19` written as
+`6x − 4 + 5 = 19 → 6x + 1 = 19 → 6x = 18 → x = 3`.
+
+| # | Student | Tutor |
+|---|---|---|
+| 1 | `9` (probe) | "Line 2 is where things change. What should line 2 say?" |
+| 2 | `6x − 12 + 5 = 19` | "Now back to your own problem … What is line 3?" (old lines 3–5 struck through) |
+| 3 | `6x − 7 = 19` | "Yes, that checks out. What is line 4?" |
+| 4 | `6x = 19 − 7` | **a second mistake**: "Line 4 does not follow from line 3." → probe `x + 5 = 12` |
+| 5–6 | `x = 7`, then `6x = 26` | line 4 fixed → "What is line 5?" |
+| 7 | `x = 13/3` | "Your solution is now complete, and every line checks out." → new problem |
+
+The summary then lists both mistakes in order and the student's own five-line solution.
 
 **No photo?** "Type it instead" on the home page takes the question and working as text. It offers one example
 attempt per topic, each with a mistake. This path is a real student, not simulated.
@@ -205,7 +229,7 @@ attempt per topic, each with a mistake. This path is a real student, not simulat
 $ python -m pytest -q
 ........................................................................ [ 51%]
 ....................................................................     [100%]
-278 passed in 21.6s
+288 passed in 23.5s
 ```
 
 | File | What it checks | Brief cases | Result |
@@ -215,11 +239,12 @@ $ python -m pytest -q
 | `test_bugs.py` | each of the 7 rules reproduces its example; unknown error → baselines only | TC11 | 26 passed |
 | `test_probes.py` | probe separates hypotheses; 1-then-2 evidence rule; unexplained answer → arithmetic gap | TC12–14, 16 | 20 passed |
 | `test_sandbox.py` | counterexample disproves; a match is never called "proven" | TC15, 16 | 14 passed |
-| `test_policy.py` | quick path; confused path → handoff; rungs never repeated; idk counted, unreadable not; form required | TC17–19, 22, 23 | 11 passed |
+| `test_policy.py` | quick path (fix → finish own solution → transfer); confused path → handoff; rungs never repeated; idk counted, unreadable not; form required | TC17–19, 22, 23 | 11 passed |
 | `test_guard.py` | `x = 4` blocked before transfer; twin answer guarded; no false positive on `x = 40` | leak rule | 5 passed |
 | `test_transfer.py` | twin differs from original; right answer from wrong step ≠ mastery | TC24–26 | 8 passed |
 | `test_api.py` | full API flow; no hidden field in any response; 404/409/413/415/503; LLM failure and a leaking LLM both fall back to templates | TC29, 30 | 12 passed |
 | `test_domains.py` | **new examples, new topics**: functions off by default; unsafe input still rejected; topic recognition (12 phrasings, 6 that must *not* match); 40 line checks incl. every equivalent quadratic form, labelled AP chains, x / y midpoint lines, trig fact lines, decimals; every one of the 15 new rules detected from a typical wrong line; an unknown slip matches no rule; every rule probe-able; every sandbox claim a real counterexample; both students in all four topics; no answer in any message before mastery; typed start; strict transfer | TC09 (formula application), TC11–19, 24–26 per topic | 125 passed |
+| `test_repair.py` | **finish your own solution**: after a fix, old lines are marked to redo; correct lines are accepted one or several at a time; a copied line is not progress; a second, new mistake gets a full diagnosis and is fixed; a rule already taught gets a reminder first, then a full diagnosis if that fails; an incomplete attempt is finished, not rejected; stuck → hand-off, then the worked solution (only after the session, marked as not mastery; 409 before); a correct but unsimplified last line (`a10 = 3 + 9 × 4`) is not "finished"; AP fix → own solution | TC05, TC17–19 | 10 passed |
 | `test_stateless.py` | Vercel mode: memory wiped before **every** request, all 10 journeys still finish; no token → 404; a tampered token → 404; the token is unreadable without the secret | deployment | 13 passed |
 
 ### 6.2 Synthetic evaluation
@@ -246,6 +271,7 @@ optimistic by construction. They say nothing about real students or learning gai
 | **Production** (https://manan-ai-eight.vercel.app): all 10 simulated journeys over real HTTP (`scripts/prod_check.py`) | simulated | **Passed.** Every journey ends as expected, about 0.3 s per turn, no answer in any response |
 | **Production** in Edge: all UI checks above, plus a real student uploading two photos (live Gemini on Vercel) | simulated + real flow | **Passed** |
 | **Production photos for the new topics** (`scripts/photo_domains.py`): one photo pair per topic, each with a known mistake | real API, **synthetic images** | **First run 3/4.** Quadratic, AP and coordinates were read exactly (confidence 0.98–0.99) and the right line and wrong rule were found. Trig failed: Gemini wrote `4 sin 30 deg cos 60 deg`, `x` for ×, and LaTeX `\sqrt{3}`, so the topic was missed. I fixed the readers and the prompt and added regression tests. **Second run 4/4** |
+| **Finish your own solution** in Edge at 390 and 1440 px: two mistakes in one attempt, both fixed, own solution finished, new problem reached; then a stuck student, hand-off and "Show me the full solution" (`scripts/ui_repair.py`) | typed, my input | **Passed.** No console errors |
 | A real (non-simulated) student: upload two photos, type every answer incl. an off-topic reply and a copied line (`scripts/ui_typed.py`) | real flow, my input | **Passed.** Reached mastery; no "simulated" badge |
 | Live Gemini transcription of a sample photo (`scripts/photo_check.py`) | real API, **synthetic image** | **Passed.** Question + 4/4 lines read exactly, confidence 0.98–0.99. The image uses a handwriting-style *font*, not real handwriting |
 | Live Gemini phrasing for both students, `DEMO_MODE=false` (`scripts/live_phrase_check.py`) | real API, simulated students | **Passed safety.** 13 LLM messages + 2 template fallbacks (free-tier rate limit hit); 0 leaks, 0 messages with ≠ 1 question. Wording was repetitive |
@@ -254,7 +280,6 @@ optimistic by construction. They say nothing about real students or learning gai
 
 ### 6.4 Not built
 
-TC05 incomplete solutions beyond a basic request for missing steps ·
 TC20 knowledge-graph traversal beyond one prerequisite level · TC21 reducing help after success ·
 TC27 pass/fail on the explanation (logged as supporting evidence only) · TC28 failure handling in the practice
 mission.
@@ -285,6 +310,13 @@ mission.
 - **Rate limits.** On the free Gemini tier (15 requests per minute here) a busy session falls back to templates.
   That is safe, but the tone changes mid-session.
 - **Frustration is read from text only:** "idk" and repeated failures. There are no other signals.
+- **The full worked solution for linear equations skips the "expanded but not collected" line** (it goes from
+  `3(2x − 4) + 5 = 19` straight to `6x − 7 = 19`). Every line is correct, but a weaker student may want the extra step.
+- **"Finished" means the last line is a value.** A student who stops at `x = 26/6` is finished; the tutor does not
+  ask them to simplify further. In linear equations a rounded decimal (`x = 4.33` for 13/3) is exact-checked, so it
+  is treated as a new mistake rather than accepted; the new topics accept a small decimal tolerance.
+- **A reminder is given once per rule per line.** If it does not help, the line gets a full diagnosis; after 4
+  mistakes in one problem the tutor hands off rather than keep going.
 - **The students are simulated.** There is no evidence of learning gains.
 
 ## 8. What I would do next
@@ -308,7 +340,7 @@ python -m venv .venv
 $env:PYTHONUTF8 = '1'                  # precaution: read source files as UTF-8 on Windows
 pip install -r requirements.txt
 Copy-Item ..\.env.example .env        # GEMINI_API_KEY + GEMINI_MODEL are needed only for photo upload
-python -m pytest -q                   # 278 passed
+python -m pytest -q                   # 288 passed
 python eval_synthetic.py
 uvicorn main:app --port 8000
 
@@ -363,6 +395,7 @@ listed below, each kept small:
 | A processing state instead of an upload percentage | The fixed API client uses `fetch`, which reports no upload progress |
 | The confirm screen strips "Solve:" from the question | See Section 7; otherwise the leak guard loses the final answer. It keeps whole sentences ("Find the 10th term …"), which the new topics need |
 | Four new topics in `backend/domains/`; `policy.py` hands non-linear sessions to `domains/engine.py` | The user asked for more of Class 10 maths. The linear path and its 140 tests are unchanged |
+| New phase `repair` (`backend/tutor/repair.py`), new move type `repair`, new endpoint `POST /api/solution` (only after the session ends) and new summary fields (`original_steps`, `corrected_solution`, `partial_solution`, `errors`, …) | The student asked to finish the problem they came with, not only to fix one line |
 | `backend/api/` renamed to `backend/web/` | On Vercel the root `api/` folder holds the serverless function; the same package name would clash |
 | `store.py` encrypted-token mode, `api.ts` sends the token back, a header middleware in `main.py` | Serverless hosting keeps no memory between requests |
 | New endpoints `POST /api/start` (typed working) and `GET /api/topics`; `topic` on `/api/demo/start`; `domain` on start responses | Typed path and topic picker |

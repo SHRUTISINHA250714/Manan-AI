@@ -4,11 +4,11 @@
 export type StepStatus =
   | 'correct' | 'first_error' | 'consequential' | 'later_error' | 'uncertain' | 'unsupported';
 export type Phase =
-  | 'confirm' | 'diagnose' | 'teach' | 'transfer' | 'teachback' | 'mastered' | 'handoff';
+  | 'confirm' | 'diagnose' | 'teach' | 'repair' | 'transfer' | 'teachback' | 'mastered' | 'handoff';
 export type HypState = 'open' | 'leaning' | 'supported' | 'weakened' | 'ruled_out';
 export type MoveType =
   | 'probe' | 'locate' | 'counterexample' | 'representation' | 'prerequisite'
-  | 'faded_example' | 'transfer' | 'teachback' | 'handoff';
+  | 'faded_example' | 'repair' | 'transfer' | 'teachback' | 'handoff';
 export type Persona = 'quick' | 'confused';
 export type Topic = 'linear' | 'quadratic' | 'ap' | 'coord' | 'trig';
 export interface TopicInfo { id: Topic; title: string; question: string; sample: string[] }
@@ -58,6 +58,12 @@ export interface Summary {
   teachback: { explanation: string; mentions_every_term: boolean; gives_a_reason: boolean } | null;
   mission: MissionItem[]; pattern: string | null; confidence_flags: string[];
   teacher_note: string | null; handoff_sentence: string | null;
+  domain?: string; original_steps: string[]; corrected_solution: string[]; partial_solution: string[];
+  repair_complete: boolean; errors: FoundError[]; solution_available: boolean; solution_shown: boolean;
 }
+
+export interface FoundError { line: number; text: string; rules: string[]; labels: string[] }
+export interface WorkedStep { line: string; reason: string }
+export interface SolutionResponse { steps: WorkedStep[]; note: string }
 
 export interface ChatItem { from: 'tutor' | 'student'; text: string; simulated?: boolean }

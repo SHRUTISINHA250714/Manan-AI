@@ -103,6 +103,44 @@ function MovePanel({ move, steps, sessionId, transferResult, loading, onSubmitTr
           </TaskCard>
         </div>
       );
+    case 'repair': {
+      const accepted = (p.accepted ?? []) as string[];
+      const stale = (p.stale ?? []) as string[];
+      return (
+        <TaskCard label="Your own solution">
+          <ol className="space-y-1 text-base font-normal" aria-label="Your solution so far">
+            {accepted.map((line, j) => (
+              <li key={`a${j}`} className="flex items-baseline gap-2">
+                <span className="w-5 shrink-0 text-xs text-slate-400">{j + 1}</span>
+                <Maths text={line} />
+                <span className="text-xs font-semibold text-emerald-700"><span aria-hidden="true">✓</span><span className="sr-only">checks out</span></span>
+              </li>
+            ))}
+            <li className="flex items-baseline gap-2 rounded-md bg-white/80 px-1 py-0.5 ring-1 ring-indigo-200">
+              <span className="w-5 shrink-0 text-xs font-semibold text-indigo-700">{p.line}</span>
+              <span className="text-sm text-indigo-800">next line goes here</span>
+            </li>
+          </ol>
+          {stale.length > 0 && (
+            <div className="mt-2 text-sm font-normal">
+              <p className="text-xs font-semibold text-slate-500">Your old lines after this point (they were built on the old line, so redo them):</p>
+              <ul className="mt-1 space-y-0.5 text-slate-500">
+                {stale.map((line, j) => (
+                  <li key={`s${j}`} className="stale-line">
+                    <span className="relative inline-block opacity-70">
+                      <Maths text={line} />
+                      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-slate-500" />
+                    </span>
+                    <span className="sr-only"> (to redo)</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="mt-2 text-xs font-normal text-slate-600">You can send one line or several (one per line, or separated by ;). Each line is checked against the one before it.</p>
+        </TaskCard>
+      );
+    }
     case 'transfer':
       return <TransferCard problem={p.problem} result={transferResult} onSubmit={onSubmitTransfer} disabled={loading} />;
     case 'teachback':
@@ -118,6 +156,7 @@ function MovePanel({ move, steps, sessionId, transferResult, loading, onSubmitTr
   }
 }
 
+const MULTI_LINE = ['repair'];
 const LADDER_MOVES = ['counterexample', 'representation', 'prerequisite', 'faded_example'];
 
 export default function TutorChat(props: Props) {
@@ -234,10 +273,18 @@ export default function TutorChat(props: Props) {
           {canType && (
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send(text); }}>
               <label htmlFor="tutor-answer" className="sr-only">Your answer</label>
-              <input id="tutor-answer" className={textInput} value={text} disabled={loading} maxLength={500} autoComplete="off"
-                spellCheck={move?.type === 'teachback'}
-                placeholder={move?.type === 'teachback' ? 'Explain in your own words…' : 'Type your answer'}
-                onChange={(e) => setText(e.target.value)} />
+              {move && MULTI_LINE.includes(move.type) ? (
+                <textarea id="tutor-answer" className={`${textInput} min-h-[2.75rem] font-mono`} rows={2} value={text} disabled={loading}
+                  maxLength={500} autoComplete="off" spellCheck={false}
+                  placeholder={`Line ${move.payload.line ?? ''} (Shift+Enter for another line)`}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (text.trim() && !loading) send(text); } }} />
+              ) : (
+                <input id="tutor-answer" className={textInput} value={text} disabled={loading} maxLength={500} autoComplete="off"
+                  spellCheck={move?.type === 'teachback'}
+                  placeholder={move?.type === 'teachback' ? 'Explain in your own words…' : 'Type your answer'}
+                  onChange={(e) => setText(e.target.value)} />
+              )}
               <button type="submit" className={`${btnPrimary} shrink-0`} disabled={loading || !text.trim()} aria-label="Send answer">
                 {loading ? <Spinner /> : <>Send <span aria-hidden="true">→</span></>}
               </button>

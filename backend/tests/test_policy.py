@@ -25,7 +25,8 @@ def _run(persona, max_turns=25):
 
 def test_quick_path_probe_locate_transfer_mastered():
     s, trace = _run('quick')
-    assert trace == ['probe', 'locate', 'transfer', 'teachback', None]
+    assert trace == ['probe', 'locate', 'repair', 'transfer', 'teachback', None]
+    assert s.corrected_solution == ['2(x+3)=14', '2x + 6 = 14', '2x = 8', 'x = 4'] and s.repair_complete
     assert s.phase == 'mastered' and s.mastered and not s.answer_revealed
     assert s.teachback['mentions_every_term'] and s.teachback['gives_a_reason']
 
@@ -70,12 +71,15 @@ def test_check_requires_expanded_form():
     assert s.fails_on_rung == 1
 
 
-def test_correct_check_goes_to_transfer():
+def test_correct_check_goes_back_to_the_own_problem_then_transfer():
     s = _session('confused')
     policy.confirm(s, [st.text for st in s.steps])
     policy.handle_turn(s, '5')
     u = policy.handle_turn(s, '5x + 5')
-    assert u.phase == 'transfer' and u.move.type == 'transfer'
+    assert u.phase == 'repair' and u.move.type == 'repair' and u.move.payload['line'] == 2
+    assert u.move.payload['accepted'] == ['2(x+3)=14']
+    u = policy.handle_turn(s, '2x + 6 = 14\n2x = 8\nx = 4')
+    assert u.phase == 'transfer' and u.move.type == 'transfer' and s.repair_complete
 
 
 def test_no_known_pattern_asks_about_the_step():
@@ -97,6 +101,8 @@ def test_two_failed_transfers_hand_off():
     policy.confirm(s, [st.text for st in s.steps])
     policy.handle_turn(s, '9')
     policy.handle_turn(s, '2x+6=14')
+    assert s.phase == 'repair'
+    policy.handle_turn(s, '2x=8\nx=4')
     assert s.phase == 'transfer'
     policy.submit_transfer(s, ['3x+4=21', '3x=17', 'x=17/3'])
     assert s.phase == 'transfer' and s.transfer_fails == 1

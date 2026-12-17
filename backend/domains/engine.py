@@ -109,8 +109,10 @@ def verify_lines(dom: Domain, texts: list[str], p: Problem) -> DomainVerify:
                             else 'later_error')
             wrong_vals.append(c.value)
     ans = dom.answer(p)
-    final = next((c for c in reversed(checks) if c.status in ('ok', 'wrong')), None)
-    final_ok = bool(final and final.status == 'ok' and same_value(final.value, ans, True))
+    last_i = next((i for i in range(len(checks) - 1, -1, -1) if checks[i].status in ('ok', 'wrong')), None)
+    final = checks[last_i] if last_i is not None else None
+    final_ok = bool(final and final.status == 'ok' and same_value(final.value, ans, True)
+                    and dom.is_final_form(texts[last_i]))
     if not final_ok and isinstance(ans, tuple) and {'x', 'y'} <= matched_q and first is None:
         final_ok = True                          # x and y found on separate lines
     return DomainVerify(statuses, first, final_ok, checks)
@@ -200,14 +202,22 @@ def confirm(s: Session, texts: list[str]) -> Update:
     s.first_error = res.first_error
     s.correct_final = fmt_value(dom.answer(p))
     P._log(s, 'student', 'confirmed transcription')
+    s.original_steps = list(texts)
 
     if res.first_error is None:
         if res.final_correct:
+            s.repair_complete, s.corrected_solution = True, list(texts)
             return P.update(s, start_transfer(s, prefix='Every step checks out and your answer is right.'))
-        return P.update(s, P._say(s, 'Every line so far checks out, but I cannot see a final answer line yet. '
-                                     'Could you add your remaining steps?'))
-    fe = res.first_error
-    chk = res.checks[fe]
+        from tutor import repair
+        return P.update(s, repair.start(s, texts, prefix='Every line so far checks out, but the solution is not '
+                                                         'finished yet.'))
+    return P.update(s, diagnose_at(s, res.checks[res.first_error], res.first_error))
+
+
+def diagnose_at(s: Session, chk: 'LineCheck', fe: int) -> str:
+    """Build the ledger for the wrong line `fe` and send the probe (or the locate move)."""
+    dom, p = _dom(s)
+    s.first_error = fe
     bug_ids = line_rules(dom, chk, p)
     shown = show(chk.value)
     s.hypotheses = [Hypothesis(id=b, label=dom.rules[b].label, source='bug_match',
@@ -220,7 +230,7 @@ def confirm(s: Session, texts: list[str]) -> Update:
     s.concept = dom.rules[s.target_bug].concept if s.target_bug else next(iter(dom.drills))
     s.bug_hits += [{'where': f'line {fe + 1}', 'bug_id': b} for b in bug_ids]
     s.phase = 'diagnose'
-    return P.update(s, next_probe_or_locate(s))
+    return next_probe_or_locate(s)
 
 
 # ================================================================ probes
@@ -399,7 +409,8 @@ def handle_turn(s: Session, text: str, confidence: Optional[int] = None) -> Upda
         if g == 'unreadable':
             return P.update(s, P._say(s, P.moves.reask_template(mv, s, 'unreadable')))
         if g == 'correct':
-            return P.update(s, start_transfer(s, prefix='Yes, that line is right now.'))
+            from tutor import repair
+            return P.update(s, repair.after_fix(s, text, 'Yes, that line is right now.'))
         s.locate_fails += 1
         s.struggle += 0 if idk else 1
         if s.locate_fails >= 2:
@@ -467,8 +478,9 @@ def after_probe(s: Session) -> str:
 def after_check(s: Session, correct: bool, idk: bool) -> str:
     P = _policy()
     if correct:
+        from tutor import repair
         s.struggle = 0
-        return start_transfer(s, prefix='Yes, that is right.')
+        return repair.after_lesson(s, 'Yes, that is right.')
     s.fails_on_rung += 1
     if not idk:
         s.struggle += 1

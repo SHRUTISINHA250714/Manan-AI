@@ -25,7 +25,7 @@ from tutor import checks, moves
 from tutor.graph import BUG_TO_CONCEPT, drills_for
 from tutor.phrase import classify_reply, phrase, rubric
 from tutor.sandbox import SANDBOX_CLAIMS
-from verify.parse import Unsupported, line_latex, parse_line
+from verify.parse import Unsupported, line_latex, line_text, parse_line
 from verify.steps import correct_next_line, final_text, same_structure, solution, verify
 
 
@@ -112,15 +112,22 @@ def confirm(s: Session, texts: list[str], question: Optional[str] = None) -> Upd
     except Unsupported:
         s.correct_final = ''
     _log(s, 'student', 'confirmed transcription')
+    s.original_steps = list(texts)
 
     if res.first_error is None:
         if res.final_correct:
             s.phase = 'transfer'
+            s.repair_complete, s.corrected_solution = True, list(texts)
             return update(s, _start_transfer(s, prefix='Every step checks out and your answer is right.'))
-        return update(s, _say(s, 'Every line so far follows correctly, but I cannot see a final answer line '
-                                 'like x = ... yet. Could you add your remaining steps?'))
+        from tutor import repair
+        return update(s, repair.start(s, texts, prefix='Every line so far checks out, but the solution is not '
+                                                       'finished yet.'))
+    return update(s, diagnose_at(s, texts, res.first_error))
 
-    fe = res.first_error
+
+def diagnose_at(s: Session, texts: list[str], fe: int) -> str:
+    """Build the ledger for the first wrong line `fe` and send the probe (or the locate move)."""
+    s.first_error = fe
     prev, cur = texts[fe - 1], texts[fe]
     step = correct_next_line(prev)
     s.correct_step = '' if same_structure(parse_line(step), parse_line(prev)) else step
@@ -131,7 +138,7 @@ def confirm(s: Session, texts: list[str], question: Optional[str] = None) -> Upd
     s.concept = BUG_TO_CONCEPT.get(s.target_bug, 'distributive_property')
     s.bug_hits += [{'where': f'line {fe + 1}', 'bug_id': b} for b in bug_ids]
     s.phase = 'diagnose'
-    return update(s, _next_probe_or_locate(s))
+    return _next_probe_or_locate(s)
 
 
 def _next_probe_or_locate(s: Session) -> str:
@@ -151,6 +158,9 @@ def handle_turn(s: Session, text: str, confidence: Optional[int] = None) -> Upda
         raise PhaseError('confirm the transcription first')
     if s.phase in ('mastered', 'handoff'):
         raise PhaseError('this session has ended; see the summary')
+    if s.phase == 'repair':
+        from tutor import repair
+        return repair.handle(s, text)
     if s.domain != 'linear':
         from domains import engine
         return engine.handle_turn(s, text, confidence)
@@ -201,8 +211,9 @@ def handle_turn(s: Session, text: str, confidence: Optional[int] = None) -> Upda
 
     if mv.type == 'locate':
         if g == 'correct':
-            s.phase = 'transfer'
-            return update(s, _start_transfer(s, prefix='Yes, that line is right now.'))
+            from tutor import repair
+            fixed = checks.extract_line(text)
+            return update(s, repair.after_fix(s, line_text(fixed) if fixed else text, 'Yes, that line is right now.'))
         s.locate_fails += 1
         s.struggle += 0 if idk else 1
         if s.locate_fails >= 2:
@@ -257,8 +268,9 @@ def _enter_rung(s: Session) -> str:
 
 def _after_check(s: Session, correct: bool, idk: bool) -> str:
     if correct:
-        s.phase, s.struggle = 'transfer', 0
-        return _start_transfer(s, prefix='Yes, that is right.')
+        from tutor import repair
+        s.struggle = 0
+        return repair.after_lesson(s, 'Yes, that is right.')
     s.fails_on_rung += 1
     if not idk:
         s.struggle += 1

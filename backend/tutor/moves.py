@@ -129,7 +129,7 @@ def template(move: Move, s: Session) -> str:
                     f'Please check this step: what should line {n} say?')
         if p['attempt'] > 1:
             return f'{_tone(s)}Have another look at line {n} on its own. Can you rewrite just that line?'
-        return f'Check this step: line {n} is where things change. Write what line {n} should say. What do you get?'
+        return f'Check this step: line {n} is where things change. What should line {n} say?'
     if t == 'counterexample':
         r = p['result']
         v = ', '.join(f'{k} = {val}' for k, val in p['values'].items())
@@ -152,6 +152,15 @@ def template(move: Move, s: Session) -> str:
     if t == 'faded_example':
         return (f'{_tone(s)}Here are two worked examples, step by step. Now it is your turn: {p["ask"]} '
                 f'What do you get?')
+    if t == 'repair':
+        if p.get('reminder'):
+            return f'{p["reminder"]} What should line {p["line"]} say?'
+        if p.get('continuing'):
+            return f'What is line {p["line"]}?'
+        if p.get('stale'):
+            return (f'Now back to your own problem. Your lines so far check out; the lines after them were built on '
+                    f'the old line, so let us redo them. What is line {p["line"]}?')
+        return f'Now back to your own problem. What is line {p["line"]}?'
     if t == 'transfer' and p.get('task'):
         lead = 'Here is one more problem of the same kind.' if p['attempt'] > 1 else \
             'Nice work. Now a new problem of the same kind.'

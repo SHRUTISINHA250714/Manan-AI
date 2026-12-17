@@ -21,7 +21,7 @@ import type { Persona, Topic } from './types';
 type StartView = 'home' | 'upload' | 'type';
 
 const LAB_STAGE: Record<string, string> = {
-  diagnose: 'Finding the pattern', teach: 'Working on it', transfer: 'New problem', teachback: 'Explain it',
+  diagnose: 'Finding the pattern', teach: 'Working on it', repair: 'Finishing your solution', transfer: 'New problem', teachback: 'Explain it',
 };
 
 /** Where the student is on Home → Upload → Confirm → Lab → Summary. Pure function of state. */

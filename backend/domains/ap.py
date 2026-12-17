@@ -179,6 +179,15 @@ class AP(Domain):
                 f'S{n} = {n}/2 × [2 × {a} + {n - 1} × {d}]', f'S{n} = {n}/2 × {2 * a + (n - 1) * d}',
                 f'S{n} = {fmt_value(s)}']
 
+    def reasons(self, p: Problem) -> list[str]:
+        if p.kind == 'ap_nth':
+            return ['Read the first term a, and the common difference d = (second term) - (first term).',
+                    'n-th term: start at a and add d once for each JUMP. The n-th term is n - 1 jumps after the first.',
+                    'Substitute a, n - 1 and d.', 'Multiply first, then add.']
+        return ['Read the first term a, the common difference d and the number of terms n.',
+                'Sum formula: n/2 pairs of (first + last), written as n/2 [2a + (n - 1)d].',
+                'Substitute a, n and d.', 'Work out the bracket first.', 'Multiply by n/2.']
+
     def correct_lines(self, p: Problem) -> list[str]:
         a, d, n = p.params['a'], p.params['d'], p.params['n']
         if p.kind == 'ap_nth':

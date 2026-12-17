@@ -161,6 +161,20 @@ class Quadratic(Domain):
             return Reading('unreadable')
         return Reading('value', label='x', values=[frozenset(roots)], approx=bool(re.search(r'\d\.\d', t)))
 
+    def is_final_form(self, text: str) -> bool:
+        """Roots written out: 'x = 2 or x = 3', 'x = 2, 3', 'x = 3/2 ± sqrt(5)/2' (not an equation still to solve)."""
+        from domains.base import simple_value_text
+        t = re.sub(r'\b(or|and)\b', ',', _strip(text).lower())
+        pieces = [x.strip() for x in _top_comma(t) if x.strip()]
+        if not pieces:
+            return False
+        for piece in pieces:
+            for v in _expand_pm(piece):
+                rhs = v.split('=')[-1] if re.match(r'^\s*x\s*=', v) else (v if '=' not in v else None)
+                if rhs is None or 'x' in rhs or not simple_value_text(rhs):
+                    return False
+        return True
+
     def read_answer(self, text: str, p: Problem):
         r = self.read_line(text, p)
         if r.kind != 'value':
@@ -222,6 +236,15 @@ class Quadratic(Domain):
         D = b * b - 4 * a * c
         return [f'{_poly_text(a, b, c)} = 0', f'D = {b}^2 - 4({a})({c}) = {D}',
                 f'x = ({-b} ± sqrt({D}))/{2 * a}', self._roots_text(roots)]
+
+    def reasons(self, p: Problem) -> list[str]:
+        if len(self.worked(p)) == 3:
+            return ['Everything on one side, = 0 on the other.',
+                    'Factorise: split the middle term using two numbers that multiply to a·c and add to b.',
+                    'A product is 0 only when one of its factors is 0, so each bracket gives one root.']
+        return ['Everything on one side, = 0 on the other.', 'Discriminant D = b^2 - 4ac (keep the signs of a, b, c).',
+                'Quadratic formula x = (-b ± sqrt(D)) / 2a: the WHOLE top is divided by 2a.',
+                'Work out the + and the - versions: two roots.']
 
     def correct_lines(self, p: Problem) -> list[str]:
         return self.worked(p)[1:]

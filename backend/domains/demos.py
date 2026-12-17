@@ -65,6 +65,11 @@ class DomainPersona:
                 statement, _ = self.dom.teachback(self.p.kind, None)
                 return f'because {statement}: each step uses the rule exactly'
             return 'you just use the formula'
+        if move.type == 'repair':
+            if self.kind == 'quick':                 # knows the method: writes the remaining correct line(s)
+                lines = self.dom.correct_lines(self.p)
+                return '\n'.join(lines if not move.payload.get('accepted') else lines[-1:])
+            return 'idk'
         if move.type == 'locate':
             if self.kind == 'quick':
                 return self.dom.correct_lines(self.p)[-1]

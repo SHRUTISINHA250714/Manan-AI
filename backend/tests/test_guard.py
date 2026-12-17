@@ -31,6 +31,9 @@ def test_transfer_phase_guards_the_twin_answer():
     s = _diag()
     policy.handle_turn(s, '5')
     policy.handle_turn(s, '5x+5')
+    assert s.phase == 'repair'
+    assert leaks('so x = 4', s)                       # while finishing, the ORIGINAL answer is still guarded
+    policy.handle_turn(s, '2x+6=14\n2x=8\nx=4')
     assert s.phase == 'transfer'
     assert leaks('the answer is x = 3', s)          # twin 3(x+4)=21 in DEMO_MODE
 

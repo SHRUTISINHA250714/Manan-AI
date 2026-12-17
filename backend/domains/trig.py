@@ -209,6 +209,11 @@ class Trig(Domain):
                      p.params['expr'])
         return [f'= {sub.replace("sqrt", "√")}'.replace('*', ' × '), f'= {nice(_value(node))}']
 
+    def reasons(self, p: Problem) -> list[str]:
+        return ['Replace each trig value by its exact value from the special-angle table '
+                '(sin 30° = 1/2, cos 30° = √3/2, tan 60° = √3, ...). A square applies to the value.',
+                'Multiply and add the exact values.']
+
     def correct_lines(self, p: Problem) -> list[str]:
         return [ln.replace('√', 'sqrt') for ln in self.worked(p)]
 

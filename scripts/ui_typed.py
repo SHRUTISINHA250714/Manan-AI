@@ -39,7 +39,8 @@ with sync_playwright() as p:
     send(page, 'banana')                  # off topic: asked again, not counted
     send(page, '9')                       # probe: correct value -> slip -> locate
     send(page, '2(x+3)=14')               # copying the line back is rejected
-    send(page, '2x + 6 = 14')             # locate correct -> transfer
+    send(page, '2x + 6 = 14')             # locate correct -> back to the own problem
+    send(page, '2x = 8\nx = 4')            # finish own solution -> transfer
     page.wait_for_selector('#transfer-0')
     for i, line in enumerate(['3x + 12 = 21', '3x = 9', 'x = 3']):
         page.fill(f'#transfer-{i}', line)
