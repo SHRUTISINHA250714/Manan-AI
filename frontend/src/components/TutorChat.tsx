@@ -1,0 +1,254 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ChatItem, Move, Phase, SandboxResponse, Step, TransferResult } from '../types';
+import { RUNG_LABEL } from '../status';
+import { btnPrimary, btnSmall, sectionLabel, textInput } from '../ui';
+import Maths from './Maths';
+import RepresentationTabs, { type Views } from './RepresentationTabs';
+import Sandbox from './Sandbox';
+import Spinner from './Spinner';
+import TransferCard from './TransferCard';
+
+interface Props {
+  chat: ChatItem[];
+  move: Move | null;
+  phase: Phase;
+  loading: boolean;
+  sessionId: string;
+  steps: Step[];
+  rung: number;
+  transferResult: TransferResult | null;
+  onSend: (text: string, confidence?: number) => void;
+  onSubmitTransfer: (steps: string[], confidence?: number) => void;
+  onSandboxResult: (r: SandboxResponse) => void;
+  demo?: ReactNode;                       // DemoControls for simulated sessions
+}
+
+interface Claim { claim: string; display: string; values: Record<string, number> }
+const DEFAULT_CLAIM: Claim = { claim: 'a(b+c)=ab+c', display: 'a(b + c) = ab + c', values: { a: 2, b: 3, c: 4 } };
+
+function TaskCard({ label, children, tone = 'indigo' }: { label: string; children: ReactNode; tone?: 'indigo' | 'amber' | 'slate' }) {
+  const tones = { indigo: 'border-indigo-200 bg-indigo-50/50 text-indigo-800', amber: 'border-amber-300 bg-amber-50 text-amber-900', slate: 'border-slate-200 bg-slate-50 text-slate-700' };
+  return (
+    <div className={`rounded-xl border p-3 ${tones[tone]}`}>
+      <p className="text-xs font-semibold uppercase tracking-wide">{label}</p>
+      <div className="mt-1 text-base font-medium text-slate-900">{children}</div>
+    </div>
+  );
+}
+
+function MovePanel({ move, steps, sessionId, transferResult, loading, onSubmitTransfer, onSandboxResult }:
+  Pick<Props, 'steps' | 'sessionId' | 'transferResult' | 'loading' | 'onSubmitTransfer' | 'onSandboxResult'> & { move: Move }) {
+  const p = move.payload;
+  switch (move.type) {
+    case 'probe':
+      return (
+        <TaskCard label="Diagnostic question">
+          {p.ask}
+          <p className="mt-1 text-xs font-normal text-slate-600">Each explanation in the evidence ledger predicts a different answer to this, so your answer tells them apart.</p>
+        </TaskCard>
+      );
+    case 'locate': {
+      const n = p.line as number;
+      return (
+        <TaskCard label={`Check this step · line ${n + 1}`} tone="amber">
+          <div className="space-y-1 text-sm font-normal">
+            {n > 0 && steps[n - 1] && <p><span className="text-slate-500">Line {n}: </span><Maths text={steps[n - 1].text} latex={steps[n - 1].latex} /></p>}
+            {steps[n] && <p><span className="text-slate-500">Line {n + 1}: </span><Maths text={steps[n].text} latex={steps[n].latex} /></p>}
+          </div>
+          <p className="mt-2">{p.ask}</p>
+        </TaskCard>
+      );
+    }
+    case 'counterexample':
+      return (
+        <div className="space-y-3">
+          <Sandbox key={`${p.claim}-${p.attempt}`} sessionId={sessionId} claim={p.claim} claimDisplay={p.claim_display}
+            values={p.values} initial={p.result} onResult={onSandboxResult} />
+          <TaskCard label={p.attempt > 1 ? 'Your task · a fresh one' : 'Your task'}>{p.ask}</TaskCard>
+        </div>
+      );
+    case 'representation':
+      return (
+        <div className="space-y-3">
+          <RepresentationTabs views={p.views as Views} />
+          <TaskCard label={p.attempt > 1 ? 'Your task · a fresh one' : 'Your task'}>{p.ask}</TaskCard>
+        </div>
+      );
+    case 'prerequisite':
+      return p.stage === 'drill'
+        ? <TaskCard label={`Warm-up ${p.index} of ${p.total}`} tone="slate">{p.ask}</TaskCard>
+        : <TaskCard label="Back to brackets">{p.ask}</TaskCard>;
+    case 'faded_example':
+      return (
+        <div className="space-y-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(p.examples as string[][]).map((ex, i) => (
+              <div key={i} className="rounded-xl border border-slate-200 bg-white p-3">
+                <p className="text-xs font-semibold text-slate-500">Worked example {i + 1}</p>
+                <ol className="mt-1 space-y-1">
+                  {ex.map((line, j) => (
+                    <li key={j} className="flex gap-2 text-slate-900"><span className="w-4 text-xs text-slate-400">{j + 1}</span><Maths text={line} /></li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+          <TaskCard label="Your turn">
+            <ol className="space-y-1">
+              {(p.your_turn as string[]).map((line, j) => (
+                <li key={j} className="flex gap-2"><span className="w-4 text-xs text-slate-400">{j + 1}</span><Maths text={line} /></li>
+              ))}
+            </ol>
+            <p className="mt-2 text-sm">{p.ask}</p>
+          </TaskCard>
+        </div>
+      );
+    case 'transfer':
+      return <TransferCard problem={p.problem} result={transferResult} onSubmit={onSubmitTransfer} disabled={loading} />;
+    case 'teachback':
+      return <TaskCard label="Explain it"><span className="font-normal">Why is </span><Maths text={p.statement} /><span className="font-normal">? Use your own words.</span></TaskCard>;
+    case 'handoff':
+      return (
+        <TaskCard label="Handing over to your teacher" tone="slate">
+          <span className="font-normal">A note for your teacher is ready in your summary.</span>
+        </TaskCard>
+      );
+    default:
+      return null;
+  }
+}
+
+const LADDER_MOVES = ['counterexample', 'representation', 'prerequisite', 'faded_example'];
+
+export default function TutorChat(props: Props) {
+  const { chat, move, phase, loading, sessionId, rung, onSend, demo } = props;
+  const [text, setText] = useState('');
+  const [lastClaim, setLastClaim] = useState<Claim | null>(null);
+  const [lastViews, setLastViews] = useState<Views | null>(null);
+  const [tool, setTool] = useState<'sandbox' | 'views' | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {                       // remember the last rule and views for the tool buttons
+    if (move?.payload?.claim) setLastClaim({ claim: move.payload.claim, display: move.payload.claim_display, values: move.payload.values });
+    if (move?.payload?.views) setLastViews(move.payload.views as Views);
+    setTool(null);
+  }, [move]);
+
+  const lastTutorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {                       // new tutor message: bring its first line into view, not the bottom
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = reduce ? 'auto' : 'smooth';
+    if (!loading && chat.length && chat[chat.length - 1].from === 'tutor') {
+      lastTutorRef.current?.scrollIntoView({ behavior, block: 'start' });
+    } else {
+      endRef.current?.scrollIntoView({ behavior, block: 'nearest' });
+    }
+  }, [chat.length, loading]);              // eslint-disable-line react-hooks/exhaustive-deps
+
+  const ended = phase === 'mastered' || phase === 'handoff';
+  const canType = !ended && move !== null && move.type !== 'transfer' && move.type !== 'handoff';
+  const ladder = move && LADDER_MOVES.includes(move.type);
+  const lastTutor = chat.map((c) => c.from).lastIndexOf('tutor');
+  const send = (t: string) => { onSend(t.trim()); setText(''); };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className={sectionLabel}>Tutor</h2>
+        {ladder && (
+          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
+            Approach {rung + 1} of 4 · {RUNG_LABEL[move!.type]}
+          </span>
+        )}
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-3 lg:overflow-y-auto lg:pr-1" aria-live="polite" aria-relevant="additions">
+        {chat.map((c, i) => c.from === 'tutor' ? (
+          <div key={i} ref={i === lastTutor ? lastTutorRef : undefined} className="fade-in flex scroll-mt-20 lg:scroll-mt-2">
+            <div className={`max-w-[92%] rounded-2xl rounded-tl-sm border border-indigo-100 bg-indigo-50 px-3.5 py-2.5 text-slate-900 ${
+              i === lastTutor ? 'text-base' : 'text-sm text-slate-700'}`}>
+              <p className="mb-0.5 text-xs font-semibold text-indigo-700">Tutor</p>
+              <p className="whitespace-pre-line">{c.text}</p>
+            </div>
+          </div>
+        ) : (
+          <div key={i} className="fade-in flex justify-end">
+            <div className={`max-w-[85%] rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-sm text-slate-900 ${
+              c.simulated ? 'border border-dashed border-violet-300 bg-violet-50' : 'bg-slate-100'}`}>
+              <p className="mb-0.5 text-right text-xs font-semibold text-slate-500">
+                {c.simulated ? <span className="text-violet-700">Student · simulated</span> : 'You'}
+              </p>
+              <p className="whitespace-pre-line font-mono">{c.text || <span className="font-sans italic text-slate-500">(blank)</span>}</p>
+            </div>
+          </div>
+        ))}
+
+        {loading && (
+          <div className="flex" aria-label="Tutor is thinking">
+            <div className="flex gap-1 rounded-2xl rounded-tl-sm border border-indigo-100 bg-indigo-50 px-4 py-3">
+              <span className="typing-dot h-2 w-2 rounded-full bg-indigo-400" />
+              <span className="typing-dot h-2 w-2 rounded-full bg-indigo-400" />
+              <span className="typing-dot h-2 w-2 rounded-full bg-indigo-400" />
+            </div>
+          </div>
+        )}
+
+        {move && !ended && (
+          <div className="fade-in" key={`${move.type}-${JSON.stringify(move.payload).length}-${chat.length}`}>
+            <MovePanel {...props} move={move} />
+          </div>
+        )}
+
+        {ended && (
+          <p className="flex justify-center py-2 text-sm text-slate-600"><Spinner label="Preparing your summary…" /></p>
+        )}
+
+        {canType && move?.type !== 'teachback' && (
+          <div className="flex flex-wrap gap-2">
+            {move?.type !== 'counterexample' && (
+              <button type="button" className={btnSmall} aria-expanded={tool === 'sandbox'} onClick={() => setTool(tool === 'sandbox' ? null : 'sandbox')}>
+                Sandbox
+              </button>
+            )}
+            {lastViews && move?.type !== 'representation' && (
+              <button type="button" className={btnSmall} aria-expanded={tool === 'views'} onClick={() => setTool(tool === 'views' ? null : 'views')}>
+                Show me another way
+              </button>
+            )}
+          </div>
+        )}
+        <div className="expand-panel" data-open={tool !== null}>
+          <div>
+            {tool === 'sandbox' && (
+              <Sandbox sessionId={sessionId} claim={(lastClaim ?? DEFAULT_CLAIM).claim} claimDisplay={(lastClaim ?? DEFAULT_CLAIM).display}
+                values={(lastClaim ?? DEFAULT_CLAIM).values} onResult={props.onSandboxResult} />
+            )}
+            {tool === 'views' && lastViews && <RepresentationTabs views={lastViews} />}
+          </div>
+        </div>
+        <div ref={endRef} />
+      </div>
+
+      {(canType || demo) && (
+        <div className="sticky bottom-0 -mx-4 mt-3 space-y-2 border-t border-slate-200 bg-white/95 px-4 pb-3 pt-3 backdrop-blur lg:static lg:mx-0 lg:bg-white lg:px-0 lg:pb-0">
+          {canType && (
+            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send(text); }}>
+              <label htmlFor="tutor-answer" className="sr-only">Your answer</label>
+              <input id="tutor-answer" className={textInput} value={text} disabled={loading} maxLength={500} autoComplete="off"
+                spellCheck={move?.type === 'teachback'}
+                placeholder={move?.type === 'teachback' ? 'Explain in your own words…' : 'Type your answer, e.g. 2x + 6 = 14'}
+                onChange={(e) => setText(e.target.value)} />
+              <button type="submit" className={`${btnPrimary} shrink-0`} disabled={loading || !text.trim()} aria-label="Send answer">
+                {loading ? <Spinner /> : <>Send <span aria-hidden="true">→</span></>}
+              </button>
+            </form>
+          )}
+          {canType && move?.type !== 'teachback' && (
+            <button type="button" className={btnSmall} disabled={loading} onClick={() => onSend('idk')}>I don’t know</button>
+          )}
+          {demo}
+        </div>
+      )}
+    </div>
+  );
+}

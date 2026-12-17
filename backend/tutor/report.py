@@ -1,0 +1,84 @@
+"""Session summary and the deterministic teacher note."""
+from __future__ import annotations
+
+from collections import Counter
+from typing import Optional
+
+from bugs.library import BUG_LABELS
+from models import Session
+from transfer.mission import make_mission
+from tutor.graph import root_cause
+from tutor.moves import HANDOFF_SENTENCE
+
+
+def recurring_pattern(s: Session) -> Optional[str]:
+    """Mistake DNA, session only. Describes a pattern in THIS session, never labels the student."""
+    counts = Counter(h['bug_id'] for h in s.bug_hits)
+    repeated = [b for b, n in counts.items() if n >= 2]
+    if not repeated:
+        return None
+    b = repeated[0]
+    return f'Recurring pattern in this session: "{BUG_LABELS[b]}" was seen {counts[b]} times.'
+
+
+def confidence_flags(s: Session) -> list[str]:
+    return [f'Confident ({c["value"]}/5) but {c["problem"]} did not check out: worth checking understanding.'
+            for c in s.confidence if c['value'] >= 4 and not c['correct']]
+
+
+def teacher_note(s: Session) -> str:
+    sim = ' (SIMULATED STUDENT)' if s.persona else ''
+    fe = s.first_error
+    lines = [f'MANAN AI: note for the teacher{sim}', '', f'Question: {s.question}']
+    if fe is not None:
+        lines.append(f'First error: line {fe + 1}, "{s.steps[fe].text}", which does not follow from line {fe}, '
+                     f'"{s.steps[fe - 1].text}".')
+    bugs = [h for h in s.hypotheses if h.source == 'bug_match']
+    if bugs:
+        for h in bugs:
+            lines.append(f'Matched rule (provisional, {h.state}): {h.label}.')
+    else:
+        lines.append('Matched rule: none of the seven known patterns matched.')
+    probes = [e for e in s.log if e.get('move') == 'probe' and e['actor'] == 'student']
+    for h in s.hypotheses:
+        for ev in h.supports + h.weakens:
+            if ev.startswith('Probe answer'):
+                lines.append(f'Probe evidence for "{h.label}": {ev}.')
+    if not probes:
+        lines.append('Probe: none asked.')
+    if s.rung_history:
+        lines.append('Teaching approaches tried:')
+        for r in s.rung_history:
+            lines.append(f'  - {r["rung"]}: "{r["item"]}" -> "{r["reply"]}" ({r["result"]})')
+    if s.drill_results:
+        lines.append('Prerequisite drills: ' + '; '.join(
+            f'{d["ask"]} {"passed" if d["passed"] else "not passed"}' for d in s.drill_results) + '.')
+    for t in s.transfer_attempts:
+        lines.append(f'Transfer {t["problem"]}: steps valid {t["valid_steps"]}, final answer correct {t["final_correct"]}.')
+    cause, activity = root_cause(s.drill_results)
+    lines += [f'Suspected root cause (provisional): {cause}.', f'Suggested activity with a human: {activity}.',
+              '', f'{HANDOFF_SENTENCE} All hypotheses above are provisional, not a diagnosis of the student.']
+    return '\n'.join(lines)
+
+
+def build_summary(s: Session) -> dict:
+    outcome = 'mastered' if s.mastered and s.phase in ('teachback', 'mastered') else \
+              'handoff' if s.phase == 'handoff' else 'in_progress'
+    top = next((h for h in s.hypotheses if h.source == 'bug_match'), None)
+    out = {
+        'session_id': s.id,
+        'outcome': outcome,
+        'simulated': bool(s.persona),
+        'question': s.question,
+        'first_error': s.first_error,
+        'misconception': top.model_dump() if top else None,
+        'evidence': [h.model_dump() for h in s.hypotheses],
+        'transfer': s.transfer_attempts,
+        'teachback': s.teachback,
+        'mission': make_mission(s.id) if outcome == 'mastered' else [],
+        'pattern': recurring_pattern(s),
+        'confidence_flags': confidence_flags(s),
+        'teacher_note': teacher_note(s) if outcome == 'handoff' else None,
+        'handoff_sentence': HANDOFF_SENTENCE if outcome == 'handoff' else None,
+    }
+    return out

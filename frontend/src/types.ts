@@ -1,0 +1,61 @@
+// Mirrors the PUBLIC view of backend/models.py. Never add server-only fields
+// (check, answer, correct_step, correct_final, twin, pending_preds) here.
+
+export type StepStatus =
+  | 'correct' | 'first_error' | 'consequential' | 'later_error' | 'uncertain' | 'unsupported';
+export type Phase =
+  | 'confirm' | 'diagnose' | 'teach' | 'transfer' | 'teachback' | 'mastered' | 'handoff';
+export type HypState = 'open' | 'leaning' | 'supported' | 'weakened' | 'ruled_out';
+export type MoveType =
+  | 'probe' | 'locate' | 'counterexample' | 'representation' | 'prerequisite'
+  | 'faded_example' | 'transfer' | 'teachback' | 'handoff';
+export type Persona = 'quick' | 'confused';
+
+export interface Step { idx: number; text: string; latex: string; confidence: number; status: StepStatus }
+
+export interface Hypothesis {
+  id: string; label: string; source: 'bug_match' | 'baseline';
+  state: HypState; supports: string[]; weakens: string[];
+  uncertainty: 'high' | 'medium' | 'low'; probe_hits: number; probe_misses: number;
+}
+
+export interface Move { type: MoveType; payload: Record<string, any> }
+
+export interface TransferResult {
+  valid_steps: boolean; final_correct: boolean; mastered: boolean;
+  statuses: StepStatus[]; first_error: number | null;
+}
+
+/** Returned by /confirm, /turn, /transfer/submit and inside /demo/step. */
+export interface Update {
+  session_id: string; phase: Phase; steps: Step[]; first_error: number | null;
+  ledger: Hypothesis[]; ledger_note: string; move: Move | null; message: string;
+  struggle: number; rung: number; question_mismatch: boolean;
+  transfer_result: TransferResult | null;
+}
+/** The PDF's TurnResponse is the subset of Update that /turn always fills. */
+export type TurnResponse = Update;
+
+export interface StartResponse {
+  session_id: string; question: string; steps: Step[];
+  needs_retake: boolean; phase: Phase; simulated: boolean;
+}
+
+export interface DemoStepResponse { student_reply: string; simulated: true; update: Update }
+
+export interface SandboxResponse {
+  left: string; right: string; equal: boolean; left_work: string; right_work: string; message: string;
+}
+
+export interface MissionItem { stage: 'recognise' | 'apply' | 'transfer'; ask: string; answer: string }
+
+export interface Summary {
+  session_id: string; outcome: 'mastered' | 'handoff' | 'in_progress'; simulated: boolean;
+  question: string; first_error: number | null; misconception: Hypothesis | null;
+  evidence: Hypothesis[]; transfer: (TransferResult & { problem: string; steps: string[] })[];
+  teachback: { explanation: string; mentions_every_term: boolean; gives_a_reason: boolean } | null;
+  mission: MissionItem[]; pattern: string | null; confidence_flags: string[];
+  teacher_note: string | null; handoff_sentence: string | null;
+}
+
+export interface ChatItem { from: 'tutor' | 'student'; text: string; simulated?: boolean }

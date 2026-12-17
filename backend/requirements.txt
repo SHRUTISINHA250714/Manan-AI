@@ -1,0 +1,9 @@
+# Versions the reference foundation was tested with (139 tests passing).
+fastapi==0.168.1
+uvicorn[standard]==0.58.0
+sympy==1.14.0
+pydantic==2.14.4
+python-multipart==0.0.34
+google-genai==3.11.1
+pytest==9.2.0
+httpx==0.29.0

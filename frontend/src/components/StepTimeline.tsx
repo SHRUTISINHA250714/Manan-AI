@@ -1,0 +1,79 @@
+import type { Step, StepStatus } from '../types';
+import { STEP_STATUS } from '../status';
+import { focusRing, sectionLabel } from '../ui';
+import Maths from './Maths';
+
+interface Props {
+  steps: Step[];
+  firstError: number | null;
+  selected: number | null;
+  onSelect: (idx: number | null) => void;
+}
+
+/** Reasoning Replay verdict for "line i -> line i+1". Words only: never the corrected line. */
+function verdict(status: StepStatus, prevLine: number): string {
+  switch (status) {
+    case 'correct': return 'Keeps the same solution. This step is fine.';
+    case 'first_error': return 'Changes the solution. Check this step: this is where the thinking changes.';
+    case 'later_error': return 'Changes the solution again, separately from the first change. Check this step too.';
+    case 'consequential': return `Follows correctly from line ${prevLine}, but line ${prevLine} already carried the earlier change.`;
+    case 'uncertain': return 'MANAN could not read this line, so it was not checked.';
+    case 'unsupported': return 'Uses a step MANAN cannot check yet (for example, dividing by an expression with x).';
+  }
+}
+
+export default function StepTimeline({ steps, firstError, selected, onSelect }: Props) {
+  return (
+    <div>
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 className={sectionLabel}>Your steps</h2>
+        {firstError !== null && <span className="text-xs text-slate-500">Tap a step to replay it</span>}
+      </div>
+      <ol className="space-y-2">
+        {steps.map((s, i) => {
+          const st = STEP_STATUS[s.status];
+          const open = selected === i;
+          return (
+            <li key={s.idx}>
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={`replay-${i}`}
+                onClick={() => onSelect(open ? null : i)}
+                className={`w-full rounded-xl border border-l-4 bg-white px-3 py-2.5 text-left transition-all duration-150 hover:bg-slate-50 ${st.accent} ${
+                  open ? 'border-indigo-300 ring-2 ring-indigo-200' : 'border-slate-200'} ${focusRing}`}
+              >
+                <span className="flex items-center gap-2">
+                  <span className="w-5 shrink-0 text-sm font-semibold text-slate-400">{i + 1}</span>
+                  <span className="min-w-0 flex-1 text-slate-900"><Maths text={s.text} latex={s.latex} /></span>
+                </span>
+                <span className={`ml-7 mt-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${st.chip}`}>
+                  <span aria-hidden="true">{st.icon}</span>{st.label(i)}
+                </span>
+              </button>
+              <div id={`replay-${i}`} className="expand-panel" data-open={open}>
+                <div>
+                  <div className="mx-1 mt-1 rounded-b-xl border border-t-0 border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700">
+                    {i === 0 ? (
+                      <p>Line 1 is where you started. Every other line is checked against the line above it.</p>
+                    ) : (
+                      <>
+                        <p className="mb-1 text-xs font-semibold text-slate-500">Line {i} → Line {i + 1}</p>
+                        <p className="flex flex-wrap items-center gap-2 text-slate-900">
+                          <Maths text={steps[i - 1].text} latex={steps[i - 1].latex} />
+                          <span aria-hidden="true" className="text-slate-400">→</span>
+                          <Maths text={s.text} latex={s.latex} />
+                        </p>
+                        <p className="mt-2">{verdict(s.status, i)}</p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}

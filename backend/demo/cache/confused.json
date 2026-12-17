@@ -1,0 +1,11 @@
+{
+  "simulated": true,
+  "note": "Cached transcription of the demo photo. Both simulated students start from the same photo.",
+  "question": "2(x+3)=14",
+  "lines": [
+    {"text": "2(x+3)=14", "confidence": 0.97},
+    {"text": "2x+3=14", "confidence": 0.93},
+    {"text": "2x=11", "confidence": 0.78},
+    {"text": "x=5.5", "confidence": 0.95}
+  ]
+}
