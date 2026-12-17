@@ -1,0 +1,8 @@
+# Runtime dependencies for the Vercel Python function (api/index.py).
+# Local development and tests use backend/requirements.txt.
+fastapi==0.168.1
+sympy==1.14.0
+pydantic==2.14.4
+python-multipart==0.0.34
+google-genai==3.11.1
+cryptography==51.0.1

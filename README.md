@@ -7,6 +7,11 @@ student's solution changed, tests *why* with one carefully chosen question, teac
 different approaches, and only counts the topic as learned when the student solves a new problem with every
 step checked. When nothing works, it says so plainly and writes a note for a teacher.
 
+It covers five Class 10 (NCERT) topics: **linear equations, quadratic equations, arithmetic progressions,
+coordinate geometry and trigonometric values**.
+
+**Live app:** _added after deployment (see Section 9.1)_
+
 ---
 
 ## 1. The problem, and the assumptions I made
@@ -19,10 +24,11 @@ Where the brief was open, I chose:
 
 | Question | Assumption |
 |---|---|
-| Which maths? | Class 10 (NCERT) **linear equations in one variable x**, with brackets and signs. Narrow on purpose: every step can be checked exactly. |
+| Which maths? | Class 10 (NCERT): **linear equations** in x; **quadratic equations** ax² + bx + c = 0; **arithmetic progressions** (n-th term, sum of n terms); **coordinate geometry** (distance, midpoint, section formula); **trigonometric values** at 0°, 30°, 45°, 60°, 90°. Each is narrow on purpose: every step can be checked exactly. Word problems, proofs and identities are out of scope. |
 | Which language? | English only. |
 | How much per session? | One question per session. |
-| Accounts, storage? | None. Sessions live in memory; photos are read once and never stored. |
+| Accounts, storage? | None. Photos are read once and never stored. Locally, sessions live in memory. On Vercel (no memory between requests) the session travels with the browser, **encrypted**, so the browser cannot read the answers inside it (Section 3). |
+| Which topic is it? | Recognised from the question text by deterministic code, never by the LLM. The student can fix the question on the confirm screen, and the topic is recognised again. |
 | The two students in the demo? | **Simulated.** They are rule-based policies (Section 4), labelled "simulated" everywhere in the app, the summary and the teacher note. |
 | "Reach the correct solution" | The tutor never shows the answer. The student repairs their own line, then proves it on a new problem. |
 
@@ -45,8 +51,8 @@ positioning**, which I have not tested.
 **What MANAN AI does differently is narrow:**
 
 1. **Competing hypotheses, tested, not guessed.** The first wrong line is matched against a deterministic library
-   of seven known wrong rules ("bugs"), plus two baseline explanations: *a slip* and *a gap in arithmetic or
-   signs*. These sit in an **evidence ledger** the student can see.
+   of **22 known wrong rules** ("bugs") across the five topics, plus two baseline explanations: *a slip* and *a gap
+   in arithmetic or signs*. These sit in an **evidence ledger** the student can see.
 2. **A probe chosen because the hypotheses disagree.** The system asks the one question where the explanations
    predict *different* answers. For `2(x+3)=14 → 2x+3=14`: "Work out 3(x + 2) when x = 1". The wrong rule predicts
    5; a slip predicts 9. The answer moves the ledger. One answer only ever makes a hypothesis *leaning*; it takes a
@@ -89,16 +95,45 @@ every grade.
   whitelist tokenizer and our own parser, with limits on length, digits, powers and nesting. A test scans the
   source for banned calls.
 
+### 3.1 Five topics, one loop
+
+Linear equations use the original engine (each line has the same solution set as the line before it). The four
+new topics share one engine (`backend/domains/`). The question is read into a **problem** (kind and numbers), and
+SymPy computes its **named quantities**: the answer, plus checkable steps such as the discriminant `D` or the
+distance squared. Each working line is read as `label = value = value …`, and a line is right when its values
+equal the quantity its label names (`a10`, `S12`, `D`, `d^2`, `x`, `M`…). A line that is only a formula with
+letters (`a_n = a + (n − 1)d`) is shown as **not checked**, never as wrong.
+
+| Topic | Example | A line is checked by | Wrong rules in the library |
+|---|---|---|---|
+| Linear | `2(x + 3) = 14` | same solution set as the line before | 7 (e.g. multiply only the first term) |
+| Quadratic | `x² − 5x + 6 = 0` | its **solution set**: `(x − 2)(x − 3) = 0`, `x = 2 or x = 3`, `x = (5 ± √1)/2` all give {2, 3} | root signs flipped · a root lost · formula ÷2 not ÷2a · sign slip in D |
+| AP | 10th term of `3, 7, 11, …` | value of each labelled quantity (`d`, `a10`, `S12`) | a + nd instead of a + (n − 1)d · d taken backwards · sum without n/2 |
+| Coordinates | distance `(2, 3)` to `(5, 7)` | value of `d`, `d²`, the point or its x / y | no square root · differences added · coordinates added · midpoint by subtraction · midpoint not halved · section ratio swapped · ratio ignored |
+| Trigonometry | `2 sin 30° + tan 60° cos 30°` | value; a fact line like `sin 30 = 1/2` is checked against its own term | sin and cos swapped · tan upside down · sin²θ read as 2 sin θ |
+
+Trig wrong rules are **transformations of the expression tree** (swap sin and cos, invert tan), so their
+predictions are computed, not typed in by hand. The parser gained `sqrt`, `sin`, `cos`, `tan` (degrees), switched
+**off** by default: the linear path parses exactly as before.
+
 ### Architecture
 
-Two processes, no database:
+No database:
 
 ```
-React 18 + TypeScript + Tailwind v4 (Vite, :5173) ──/api proxy──► FastAPI (:8000)
-  useReducer state, no maths in the browser            verify/ (own parser → SymPy)
-                                                       bugs/ probes/ tutor/ transfer/ demo/
-                                                       vision/ (Gemini), store.py (in-memory)
+React 18 + TypeScript + Tailwind v4 (Vite) ──/api──► FastAPI
+  useReducer state, no maths in the browser    verify/ (own parser → SymPy), domains/ (4 new topics)
+                                               bugs/ probes/ tutor/ transfer/ demo/ vision/ (Gemini)
+                                               store.py: in memory, or encrypted token (SESSION_SECRET)
+Local: Vite :5173 proxies /api to uvicorn :8000.
+Vercel: frontend/dist as static files; /api/* → one Python function (api/index.py imports backend/main.py).
 ```
+
+**Sessions on Vercel.** A serverless function keeps no memory between requests. With `SESSION_SECRET` set, every
+response carries the whole session, compressed and encrypted with Fernet (AES + HMAC), in an `X-Manan-State`
+header. The browser sends it back with the next request. The browser cannot read it, so the answers inside stay
+secret, and it cannot change it: a tampered token is rejected. Tokens expire after 6 hours. The largest token
+across all ten demo journeys is 2.8 KB.
 
 ## 4. The two demo students
 
@@ -134,6 +169,23 @@ them with a teacher.*
 
 I captured both journeys from the running app (`scripts/journey_check.py`); they match these tables turn for turn.
 
+**The new topics** each have the same two simulated students; pick the topic on the home page.
+
+| Topic | Quick student's slip | Confused student's wrong rule | Probe the tutor picks |
+|---|---|---|---|
+| Quadratic | `(x − 2)(x − 3) = 0 → x = 2 or x = 4` | `(x − 2)(x − 3) = 0 → x = −2 or x = −3` | Solve x² − 7x + 12 = 0 (rule predicts −3, −4) |
+| AP | `3 + 36` written as `3 + 35` | `a10 = 3 + 10 × 4` | 12th term of 2, 7, 12, … (rule predicts 62, a slip 57) |
+| Coordinates | `9 + 16` written as `24` | `d = (5 − 2) + (7 − 3) = 7` | distance (1, 1) to (7, 9) (rule predicts 14, truth 10) |
+| Trigonometry | `1 + 3/2` written as `4/2` | sin 30° and cos 30° swapped | Evaluate sin 60° (rule predicts 1/2) |
+
+In every topic the quick student goes: confirm → "rewrite this line" → new problem solved with every step checked →
+explanation → mastery (4 turns). The confused student goes: probe → sandbox counterexample → table view → warm-up
+drills → handoff with a topic-specific teacher note (10 turns), with the wrong rule *supported* in the ledger.
+`scripts/domain_journey.py` prints all eight journeys.
+
+**No photo?** "Type it instead" on the home page takes the question and working as text. It offers one example
+attempt per topic, each with a mistake. This path is a real student, not simulated.
+
 ## 5. Research questions and how each was tested
 
 | RQ | Question | How it is tested | Result |
@@ -143,6 +195,7 @@ I captured both journeys from the running app (`scripts/journey_check.py`); they
 | RQ3 | Does the probe actually discriminate? | `test_probes.py`: every probe template separates its rule from a slip | 20/20 tests |
 | RQ4 | Does the ladder escalate and stop correctly? | `test_policy.py`: rungs never repeated, fresh items, idk counted, unreadable not counted | 11/11 tests |
 | RQ5 | Is mastery strict? | `test_transfer.py`: right answer + wrong step ≠ mastery; bare answer ≠ mastery | 8/8 tests |
+| RQ6 | Does the loop carry over to other topics? | `test_domains.py`: new examples for every topic and every one of the 15 new rules; every rule has a probe that tells it apart from a slip | 122/122 tests |
 
 ## 6. Test cases and actual results
 
@@ -152,7 +205,7 @@ I captured both journeys from the running app (`scripts/journey_check.py`); they
 $ python -m pytest -q
 ........................................................................ [ 51%]
 ....................................................................     [100%]
-140 passed in 6.04s
+275 passed in 17.8s
 ```
 
 | File | What it checks | Brief cases | Result |
@@ -166,6 +219,8 @@ $ python -m pytest -q
 | `test_guard.py` | `x = 4` blocked before transfer; twin answer guarded; no false positive on `x = 40` | leak rule | 5 passed |
 | `test_transfer.py` | twin differs from original; right answer from wrong step ≠ mastery | TC24–26 | 8 passed |
 | `test_api.py` | full API flow; no hidden field in any response; 404/409/413/415/503; LLM failure and a leaking LLM both fall back to templates | TC29, 30 | 12 passed |
+| `test_domains.py` | **new examples, new topics**: functions off by default; unsafe input still rejected; topic recognition (12 phrasings, 6 that must *not* match); 40 line checks incl. every equivalent quadratic form, labelled AP chains, x / y midpoint lines, trig fact lines, decimals; every one of the 15 new rules detected from a typical wrong line; an unknown slip matches no rule; every rule probe-able; every sandbox claim a real counterexample; both students in all four topics; no answer in any message before mastery; typed start; strict transfer | TC09 (formula application), TC11–19, 24–26 per topic | 122 passed |
+| `test_stateless.py` | Vercel mode: memory wiped before **every** request, all 10 journeys still finish; no token → 404; a tampered token → 404; the token is unreadable without the secret | deployment | 13 passed |
 
 ### 6.2 Synthetic evaluation
 
@@ -186,6 +241,8 @@ optimistic by construction. They say nothing about real students or learning gai
 |---|---|---|
 | Both demo students through the running app, turn by turn (`scripts/journey_check.py`) | simulated | **Passed.** Both match Section 4; no hidden answer in any response |
 | Both demo students clicked through in Edge at 360, 390, 768, 1024 and 1440 px (`scripts/ui_check.py`) | simulated | **Passed.** No horizontal scroll, no console errors |
+| Both students in each **new topic** (8 journeys) plus the typed path, in Edge at 390, 1024 and 1440 px (`scripts/ui_domains.py`) | simulated + typed | **Passed.** All reach the expected ending; no overflow, no console or KaTeX errors |
+| All UI checks again with the backend in **encrypted-token mode** (`SESSION_SECRET` set), as on Vercel | simulated + real flow | **Passed** |
 | A real (non-simulated) student: upload two photos, type every answer incl. an off-topic reply and a copied line (`scripts/ui_typed.py`) | real flow, my input | **Passed.** Reached mastery; no "simulated" badge |
 | Live Gemini transcription of a sample photo (`scripts/photo_check.py`) | real API, **synthetic image** | **Passed.** Question + 4/4 lines read exactly, confidence 0.98–0.99. The image uses a handwriting-style *font*, not real handwriting |
 | Live Gemini phrasing for both students, `DEMO_MODE=false` (`scripts/live_phrase_check.py`) | real API, simulated students | **Passed safety.** 13 LLM messages + 2 template fallbacks (free-tier rate limit hit); 0 leaks, 0 messages with ≠ 1 question. Wording was repetitive |
@@ -194,7 +251,7 @@ optimistic by construction. They say nothing about real students or learning gai
 
 ### 6.4 Not built
 
-TC05 incomplete solutions beyond a basic request for missing steps · TC09 incorrect formula application ·
+TC05 incomplete solutions beyond a basic request for missing steps ·
 TC20 knowledge-graph traversal beyond one prerequisite level · TC21 reducing help after success ·
 TC27 pass/fail on the explanation (logged as supporting evidence only) · TC28 failure handling in the practice
 mission.
@@ -203,9 +260,17 @@ mission.
 
 - **Real handwriting is unmeasured.** Messy writing, fractions and crossed-out work will misread. The confirm
   step is the safety net, and it relies on the student noticing.
-- **Scope:** linear equations in x only. No geometry, no word problems (where the error is in the *modelling*),
-  no quadratics.
-- **Seven wrong rules, one per line.** A line with two combined mistakes, or a rule not in the library, falls to
+- **Scope:** five narrow topics. No word problems (where the error is in the *modelling*), no proofs or
+  trigonometric identities, no angles other than 0°, 30°, 45°, 60°, 90°. AP covers only the n-th term and the sum
+  of n terms; coordinate geometry only distance, midpoint and section formula; quadratics need a real equation
+  in x (no "the product of two consecutive numbers is 182").
+- **Unlabelled values are judged generously.** In the new topics a line with no label (`= 25`) counts as right if
+  it equals *any* checked quantity (e.g. d² as well as d). A wrong value that happens to equal another quantity
+  would pass. Labels (`d =`, `a10 =`) remove the doubt.
+- **Topic recognition is by keywords and patterns.** An unusual wording ("the term after 17 in …") is not
+  recognised and falls back to the linear checker, which then cannot read the lines. The student sees "I could
+  not read line 1" rather than a wrong grade.
+- **22 wrong rules, one per line.** A line with two combined mistakes, or a rule not in the library, falls to
   "no known pattern"; the tutor then asks about the step itself.
 - **Instruction words in the question.** Gemini returned the question as `Solve: 2(x + 3) = 14`. The parser
   reads only maths, so the server could not work out, and therefore could not hide, the final answer. The
@@ -238,7 +303,7 @@ python -m venv .venv
 $env:PYTHONUTF8 = '1'                  # precaution: read source files as UTF-8 on Windows
 pip install -r requirements.txt
 Copy-Item ..\.env.example .env        # GEMINI_API_KEY + GEMINI_MODEL are needed only for photo upload
-python -m pytest -q                   # 140 passed
+python -m pytest -q                   # 275 passed
 python eval_synthetic.py
 uvicorn main:app --port 8000
 
@@ -257,13 +322,31 @@ The demo students need **no API key and no network**. Photo upload needs `GEMINI
 | `DEMO_MODE` | `true` (default): template messages and fixed twin problems, so runs are repeatable. Photos still use Gemini |
 | `SESSION_DUMP` | optional path to dump sessions as JSON |
 | `ALLOWED_ORIGINS` | CORS origins, default `http://localhost:5173` |
+| `SESSION_SECRET` | leave empty locally. **Set it on Vercel** (any long random string): sessions then travel encrypted with the browser |
+
+### 9.1 Deploy on Vercel (frontend and backend together)
+
+The repository is ready: `vercel.json` builds `frontend/` as static files and serves `/api/*` from one Python
+function, `api/index.py`, which imports the FastAPI app from `backend/`. `requirements.txt` at the root lists the
+function's dependencies.
+
+```powershell
+npx vercel login                      # once, in your own browser
+npx vercel link                       # create or pick the project
+npx vercel env add GEMINI_API_KEY production
+npx vercel env add GEMINI_MODEL production      # gemini-3.5-flash-lite
+npx vercel env add DEMO_MODE production         # true
+npx vercel env add SESSION_SECRET production    # a long random string
+npx vercel --prod
+```
 
 The checks in `scripts/` need the app running. `ui_check.py` and `ui_typed.py` also need `pip install playwright`
 and Microsoft Edge.
 
 ## 10. Deviations from the original specification
 
-The backend, `types.ts`, `api.ts` and `reducer.ts` are used exactly as specified. Changes, each kept small:
+The original backend, `types.ts`, `api.ts` and `reducer.ts` were used exactly as specified; the changes since are
+listed below, each kept small:
 
 | Change | Why |
 |---|---|
@@ -273,5 +356,10 @@ The backend, `types.ts`, `api.ts` and `reducer.ts` are used exactly as specified
 | `Sandbox` keeps its own result and reports it through an `onResult` prop | The spec said it dispatches, but gave it no dispatch prop |
 | Separate "Take photo" and "Browse files" buttons per photo | `capture` alone blocks choosing an existing photo on phones |
 | A processing state instead of an upload percentage | The fixed API client uses `fetch`, which reports no upload progress |
-| The confirm screen strips "Solve:" from the question | See Section 7; otherwise the leak guard loses the final answer |
+| The confirm screen strips "Solve:" from the question | See Section 7; otherwise the leak guard loses the final answer. It keeps whole sentences ("Find the 10th term …"), which the new topics need |
+| Four new topics in `backend/domains/`; `policy.py` hands non-linear sessions to `domains/engine.py` | The user asked for more of Class 10 maths. The linear path and its 140 tests are unchanged |
+| `backend/api/` renamed to `backend/web/` | On Vercel the root `api/` folder holds the serverless function; the same package name would clash |
+| `store.py` encrypted-token mode, `api.ts` sends the token back, a header middleware in `main.py` | Serverless hosting keeps no memory between requests |
+| New endpoints `POST /api/start` (typed working) and `GET /api/topics`; `topic` on `/api/demo/start`; `domain` on start responses | Typed path and topic picker |
+| `Maths` shows sentences as text and typesets √, sin/cos/tan, ± and subscripts | Questions such as "Find the 10th term of the AP …" are not one formula |
 | New presentational files: `AppHeader`, `JourneyProgress`, `Toast`, `Spinner`, `Maths`, `HomeView`, `Workspace`, `ui.ts`, `status.ts`, `app.css` | UI polish only; no application state outside the reducer |

@@ -4,7 +4,16 @@ import type {
 
 const BASE = '/api';
 
+// Serverless hosting keeps no memory between requests, so the server sends the session back
+// ENCRYPTED in this header and we return it with the next request. We cannot read it (answers stay
+// on the server side of the encryption). Locally the server does not send it and this is a no-op.
+const STATE = 'X-Manan-State';
+let stateToken: string | null = null;
+const withState = (h: Record<string, string> = {}) => (stateToken ? { ...h, [STATE]: stateToken } : h);
+
 async function handle<T>(res: Response): Promise<T> {
+  const token = res.headers.get(STATE);
+  if (token) stateToken = token;
   if (!res.ok) {
     let detail = res.statusText;
     try { detail = (await res.json()).detail ?? detail; } catch { /* not JSON */ }
@@ -15,12 +24,12 @@ async function handle<T>(res: Response): Promise<T> {
 
 async function post<T>(path: string, body: unknown): Promise<T> {
   return handle<T>(await fetch(BASE + path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST', headers: withState({ 'Content-Type': 'application/json' }), body: JSON.stringify(body),
   }));
 }
 
 async function get<T>(path: string): Promise<T> {
-  return handle<T>(await fetch(BASE + path));
+  return handle<T>(await fetch(BASE + path, { headers: withState() }));
 }
 
 export const api = {
@@ -32,7 +41,7 @@ export const api = {
     const fd = new FormData();
     fd.append('question_image', question);
     fd.append('attempt_image', attempt);
-    return handle<StartResponse>(await fetch(BASE + '/analyze', { method: 'POST', body: fd }));
+    return handle<StartResponse>(await fetch(BASE + '/analyze', { method: 'POST', body: fd, headers: withState() }));
   },
   confirm: (session_id: string, steps: string[], question?: string) =>
     post<Update>('/confirm', { session_id, steps, question }),

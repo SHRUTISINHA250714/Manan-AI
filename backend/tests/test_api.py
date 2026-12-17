@@ -83,7 +83,7 @@ def test_unknown_session_404_and_wrong_phase_409():
 
 
 def test_analyze_unreadable_image_returns_needs_retake(monkeypatch):
-    monkeypatch.setattr('api.routes.transcribe', lambda *a: Transcription(needs_retake=True))
+    monkeypatch.setattr('web.routes.transcribe', lambda *a: Transcription(needs_retake=True))
     files = {'question_image': ('q.png', io.BytesIO(b'x'), 'image/png'),
              'attempt_image': ('a.png', io.BytesIO(b'x'), 'image/png')}
     r = c.post('/api/analyze', files=files).json()
