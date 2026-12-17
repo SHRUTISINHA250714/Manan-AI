@@ -10,6 +10,8 @@ export type MoveType =
   | 'probe' | 'locate' | 'counterexample' | 'representation' | 'prerequisite'
   | 'faded_example' | 'transfer' | 'teachback' | 'handoff';
 export type Persona = 'quick' | 'confused';
+export type Topic = 'linear' | 'quadratic' | 'ap' | 'coord' | 'trig';
+export interface TopicInfo { id: Topic; title: string; question: string; sample: string[] }
 
 export interface Step { idx: number; text: string; latex: string; confidence: number; status: StepStatus }
 
@@ -38,7 +40,7 @@ export type TurnResponse = Update;
 
 export interface StartResponse {
   session_id: string; question: string; steps: Step[];
-  needs_retake: boolean; phase: Phase; simulated: boolean;
+  needs_retake: boolean; phase: Phase; simulated: boolean; domain: string;
 }
 
 export interface DemoStepResponse { student_reply: string; simulated: true; update: Update }

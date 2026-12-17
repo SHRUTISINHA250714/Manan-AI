@@ -12,7 +12,11 @@ Grammar (implicit multiplication allowed: 2x, 2(x+3), (x+1)(x+2)):
     term   := unary (('*' | '/' | <implicit>) unary)*
     unary  := ('-' | '+') unary | power
     power  := atom ['^' INT]
-    atom   := NUMBER | VAR | '(' expr ')'
+    atom   := NUMBER | VAR | FUNC atom | '(' expr ')'
+
+FUNC (sqrt, sin, cos, tan) is accepted only when the caller passes allowed_funcs.
+The default is none, so linear-equation parsing is exactly as before. Trig angles
+are in degrees, as in Class 10.
 """
 from __future__ import annotations
 
@@ -30,6 +34,8 @@ MAX_DIGITS = 9       # digits per number literal
 X = sp.Symbol('x')
 DEFAULT_VARS = frozenset({'x'})
 SANDBOX_VARS = frozenset({'a', 'b', 'c', 'x'})
+NO_FUNCS: frozenset = frozenset()
+ALL_FUNCS = frozenset({'sqrt', 'sin', 'cos', 'tan'})
 
 
 class Unsupported(Exception):
@@ -79,7 +85,13 @@ class Pow:
     exp: int
 
 
-Node = Union[Num, Var, Neg, Sum, Prod, Div, Pow]
+@dataclass(frozen=True)
+class Func:
+    name: str                 # 'sqrt' | 'sin' | 'cos' | 'tan'  (trig in degrees)
+    arg: 'Node'
+
+
+Node = Union[Num, Var, Neg, Sum, Prod, Div, Pow, Func]
 
 
 @dataclass(frozen=True)
@@ -92,21 +104,23 @@ class Line:
 # ----------------------------------------------------------- normalise
 _REPLACE = [('**', '^'), ('×', '*'), ('·', '*'), ('⋅', '*'), ('÷', '/'), ('−', '-'),
             ('–', '-'), ('—', '-'), ('X', 'x'), ('[', '('), (']', ')'),
-            ('{', '('), ('}', ')'), (':', '/')]
+            ('{', '('), ('}', ')'), (':', '/'), ('²', '^2'), ('³', '^3'), ('√', 'sqrt'), ('°', '')]
 
 
 def normalise(text: str) -> str:
     s = text.strip()
     for a, b in _REPLACE:
         s = s.replace(a, b)
-    return re.sub(r'\s+', '', s)
+    s = re.sub(r'\s+', '', s)
+    # sin^2 30 / sin²30  ->  (sin30)^2   (textbook notation for a squared trig value)
+    return re.sub(r'(sin|cos|tan)\^(\d)(\d+(?:\.\d+)?|\([^()]*\))', r'(\1\3)^\2', s)
 
 
 # ----------------------------------------------------------- tokenise
-_TOKEN = re.compile(r'(\d+(?:\.\d+)?)|([a-z])|([-+*/^()=])')
+_TOKEN = re.compile(r'(\d+(?:\.\d+)?)|(sqrt|sin|cos|tan)|([a-z])|([-+*/^()=])')
 
 
-def tokenize(s: str, allowed_vars=DEFAULT_VARS) -> list[tuple[str, str]]:
+def tokenize(s: str, allowed_vars=DEFAULT_VARS, allowed_funcs=NO_FUNCS) -> list[tuple[str, str]]:
     if not s:
         raise ParseError('empty line')
     if len(s) > MAX_LEN:
@@ -116,8 +130,12 @@ def tokenize(s: str, allowed_vars=DEFAULT_VARS) -> list[tuple[str, str]]:
         m = _TOKEN.match(s, pos)
         if not m:
             raise ParseError(f'character {s[pos]!r} is not allowed')
-        num, var, op = m.groups()
-        if num is not None:
+        num, func, var, op = m.groups()
+        if func is not None and func not in allowed_funcs:
+            raise ParseError(f'{func!r} is not supported here')
+        if func is not None:
+            out.append(('func', func))
+        elif num is not None:
             if len(num.replace('.', '')) > MAX_DIGITS:
                 raise ParseError('number too long')
             out.append(('num', num))
@@ -164,7 +182,7 @@ class _Parser:
             elif (kind, val) == ('op', '/'):
                 self.take()
                 node = Div(node, self.unary())
-            elif kind in ('num', 'var') or (kind, val) == ('op', '('):
+            elif kind in ('num', 'var', 'func') or (kind, val) == ('op', '('):
                 node = _mul(node, self.unary())          # implicit multiplication
             else:
                 return node
@@ -194,6 +212,13 @@ class _Parser:
             return Num(Fraction(val), raw=val)
         if kind == 'var':
             return Var(val)
+        if kind == 'func':
+            self.depth += 1
+            if self.depth > MAX_DEPTH:
+                raise ParseError('too many nested brackets')
+            arg = self.atom()                  # sin30, sqrt(9+16): the argument is one atom
+            self.depth -= 1
+            return Func(val, arg)
         if val == '(':
             self.depth += 1
             if self.depth > MAX_DEPTH:
@@ -211,21 +236,22 @@ def _mul(a: Node, b: Node) -> Node:
     return Prod((a, b))
 
 
-def parse_side(text: str, allowed_vars=DEFAULT_VARS) -> Node:
-    p = _Parser(tokenize(normalise(text), allowed_vars))
+def parse_side(text: str, allowed_vars=DEFAULT_VARS, allowed_funcs=NO_FUNCS) -> Node:
+    p = _Parser(tokenize(normalise(text), allowed_vars, allowed_funcs))
     node = p.expr()
     if p.i != len(p.t):
         raise ParseError('unexpected symbol')
     return node
 
 
-def parse_line(text: str, allowed_vars=DEFAULT_VARS) -> Line:
+def parse_line(text: str, allowed_vars=DEFAULT_VARS, allowed_funcs=NO_FUNCS) -> Line:
     s = normalise(text)
     parts = s.split('=')
     if len(parts) == 1:
-        return Line('expr', parse_side(parts[0], allowed_vars))
+        return Line('expr', parse_side(parts[0], allowed_vars, allowed_funcs))
     if len(parts) == 2:
-        return Line('eq', parse_side(parts[0], allowed_vars), parse_side(parts[1], allowed_vars))
+        return Line('eq', parse_side(parts[0], allowed_vars, allowed_funcs),
+                    parse_side(parts[1], allowed_vars, allowed_funcs))
     raise ParseError('more than one =')
 
 
@@ -250,6 +276,16 @@ def to_sympy(node: Node) -> sp.Expr:
         return to_sympy(node.num) / den
     if isinstance(node, Pow):
         return to_sympy(node.base) ** node.exp
+    if isinstance(node, Func):
+        arg = to_sympy(node.arg)
+        if node.name == 'sqrt':
+            if arg.is_number and arg < 0:
+                raise Unsupported('square root of a negative number')
+            return sp.sqrt(arg)
+        if arg.free_symbols:
+            raise Unsupported('trig of an expression containing a variable')
+        rad = arg * sp.pi / 180                      # Class 10 trig is in degrees
+        return {'sin': sp.sin, 'cos': sp.cos, 'tan': sp.tan}[node.name](rad)
     raise Unsupported('unknown node')
 
 
@@ -310,6 +346,8 @@ def to_text(node: Node) -> str:
         if not isinstance(node.base, (Num, Var)):
             b = f'({b})'
         return f'{b}^{node.exp}'
+    if isinstance(node, Func):
+        return f'{node.name}({to_text(node.arg)})'
     raise Unsupported('unknown node')
 
 
@@ -355,6 +393,11 @@ def to_latex(node: Node) -> str:
         if not isinstance(node.base, (Num, Var)):
             b = rf'\left({b}\right)'
         return f'{b}^{{{node.exp}}}'
+    if isinstance(node, Func):
+        inner = to_latex(node.arg)
+        if node.name == 'sqrt':
+            return rf'\sqrt{{{inner}}}'
+        return rf'\{node.name} {inner}^\circ' if isinstance(node.arg, (Num, Var)) else rf'\{node.name}\left({inner}\right)^\circ'
     raise Unsupported('unknown node')
 
 
@@ -376,6 +419,8 @@ def substitute(node: Node, values: dict[str, int]) -> Node:
         return Div(substitute(node.num, values), substitute(node.den, values))
     if isinstance(node, Pow):
         return Pow(substitute(node.base, values), node.exp)
+    if isinstance(node, Func):
+        return Func(node.name, substitute(node.arg, values))
     return node
 
 
@@ -391,4 +436,6 @@ def free_vars(node: Node) -> set[str]:
         return free_vars(node.num) | free_vars(node.den)
     if isinstance(node, Pow):
         return free_vars(node.base)
+    if isinstance(node, Func):
+        return free_vars(node.arg)
     return set()

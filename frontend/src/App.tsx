@@ -11,13 +11,14 @@ import SummaryView from './components/SummaryView';
 import Toast from './components/Toast';
 import TranscriptConfirm from './components/TranscriptConfirm';
 import TutorChat from './components/TutorChat';
+import TypedEntry from './components/TypedEntry';
 import UploadPanel from './components/UploadPanel';
 import Workspace from './components/Workspace';
 import { api } from './services/api';
 import { initialState, reducer, type State } from './state/reducer';
-import type { Persona } from './types';
+import type { Persona, Topic } from './types';
 
-type StartView = 'home' | 'upload';
+type StartView = 'home' | 'upload' | 'type';
 
 const LAB_STAGE: Record<string, string> = {
   diagnose: 'Finding the pattern', teach: 'Working on it', transfer: 'New problem', teachback: 'Explain it',
@@ -52,8 +53,10 @@ export default function App() {
     fn().catch((e: unknown) => dispatch({ type: 'ERROR', message: e instanceof Error ? e.message : String(e) }));
   }, []);
 
-  const onStart = (persona: Persona) =>
-    run(async () => dispatch({ type: 'START_DEMO', persona, data: await api.startDemo(persona) }));
+  const onStart = (persona: Persona, topic: Topic = 'linear') =>
+    run(async () => dispatch({ type: 'START_DEMO', persona, data: await api.startDemo(persona, topic) }));
+  const onTyped = (question: string, steps: string[]) =>
+    run(async () => dispatch({ type: 'ANALYZED', data: await api.startTyped(question, steps) }));
   const onAnalyze = (q: File, a: File) =>
     run(async () => dispatch({ type: 'ANALYZED', data: await api.analyze(q, a) }));
   const onConfirm = (lines: string[], q: string) =>
@@ -87,7 +90,7 @@ export default function App() {
   }, [state.phase, state.screen]);                       // eslint-disable-line react-hooks/exhaustive-deps
 
   const j = journey(state, view);
-  const labels = ['Home', state.demoPersona ? 'Demo photo' : 'Upload', 'Confirm steps', 'Misconception Lab', 'Summary'];
+  const labels = ['Home', state.demoPersona ? 'Demo photo' : view === 'type' ? 'Type' : 'Upload', 'Confirm steps', 'Misconception Lab', 'Summary'];
   const ended = state.phase === 'mastered' || state.phase === 'handoff';
   const lastTutor = [...state.chat].reverse().find((c) => c.from === 'tutor');
   const demo = state.demoPersona && (
@@ -97,7 +100,14 @@ export default function App() {
 
   let content: ReactNode;
   if (state.screen === 'start' && view === 'home') {
-    content = <HomeView onUpload={() => setView('upload')} onStart={onStart} loading={state.loading} />;
+    content = <HomeView onUpload={() => setView('upload')} onType={() => setView('type')} onStart={onStart} loading={state.loading} />;
+  } else if (state.screen === 'start' && view === 'type') {
+    content = (
+      <>
+        <PageTitle title="Type your working" subtitle="No photo needed: type the question and each line of your attempt." />
+        <TypedEntry onSubmit={onTyped} loading={state.loading} onBack={() => setView('home')} />
+      </>
+    );
   } else if (state.screen === 'start') {
     content = (
       <>

@@ -121,6 +121,9 @@ def template(move: Move, s: Session) -> str:
         return f'Let us test an idea. {as_question(ask)}'
     if t == 'locate':
         n = p['line'] + 1
+        if p.get('explain_first') and (p.get('value_check') or n == 1):
+            return (f'Line {n} does not check out, and it does not match a pattern I know. '
+                    f'Please check this step: what should line {n} say?')
         if p.get('explain_first'):
             return (f'Line {n} does not follow from line {n - 1}, and it does not match a pattern I know. '
                     f'Please check this step: what should line {n} say?')
@@ -138,16 +141,21 @@ def template(move: Move, s: Session) -> str:
     if t == 'representation':
         if p['attempt'] > 1:
             return f'{_tone(s)}Try a fresh one with the views in mind. {p["ask"]} What do you get?'
-        return (f'{_tone(s)}Let us look at it another way: the symbols, a number table and blocks all show the same '
-                f'thing. {p["ask"]} What do you get?')
+        shows = ('the symbols, a number table and blocks all show' if p.get('views', {}).get('blocks')
+                 else 'the symbols and a number table both show')
+        return f'{_tone(s)}Let us look at it another way: {shows} the same thing. {p["ask"]} What do you get?'
     if t == 'prerequisite':
         if p['stage'] == 'drill':
             lead = 'Let us warm up with a few quick ones. ' if p['index'] == 1 else ''
             return f'{_tone(s)}{lead}{as_question(p["ask"])}'
-        return f'{_tone(s)}Now back to brackets. {p["ask"]} What do you get?'
+        return f'{_tone(s)}{p.get("back", "Now back to brackets.")} {p["ask"]} What do you get?'
     if t == 'faded_example':
         return (f'{_tone(s)}Here are two worked examples, step by step. Now it is your turn: {p["ask"]} '
                 f'What do you get?')
+    if t == 'transfer' and p.get('task'):
+        lead = 'Here is one more problem of the same kind.' if p['attempt'] > 1 else \
+            'Nice work. Now a new problem of the same kind.'
+        return f'{lead} {p["task"]}. Can you work it out, one step per line?'
     if t == 'transfer':
         if p['attempt'] > 1:
             return f'Here is one more problem of the same kind. Can you solve {p["problem"]}, one step per line?'

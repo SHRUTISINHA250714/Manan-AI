@@ -23,6 +23,13 @@ def norm(t: str) -> str:
 def secrets(s: Session) -> list[str]:
     if s.phase in ('teachback', 'mastered'):
         return []
+    if s.domain != 'linear' and s.problem:
+        from domains import get
+        from domains.base import Problem
+        dom = get(s.domain)
+        if s.phase == 'transfer':
+            return dom.secrets(Problem.from_dict(s.twin['problem'])) if s.twin else []
+        return dom.secrets(Problem.from_dict(s.problem))
     if s.phase == 'transfer':
         if not s.twin:
             return []
@@ -42,6 +49,7 @@ def leaks(msg: str, s: Session) -> bool:
         # 'x=4' must not match inside 'x=40' or '2x=4' (a digit before x makes it a coefficient).
         # Letters before x are fine: spaces are removed, so 'answer is x=4' becomes 'answerisx=4'.
         # A full stop ends a sentence ('x = 4.'); only '.digit' continues a number ('x = 4.5').
-        if re.search(r'(?<![0-9])' + re.escape(n) + r'(?![0-9]|\.[0-9])', m):
+        lead = r'(?<![0-9])' if n[:1].isdigit() or n[:1] in ('x', '-', '(') else ''
+        if re.search(lead + re.escape(n) + r'(?![0-9]|\.[0-9])', m):
             return True
     return False

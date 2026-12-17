@@ -7,7 +7,8 @@ import store
 from config import settings
 from demo.personas import Persona, load_cache
 from models import (SERVER_ONLY_FIELDS, ConfirmReq, DemoStartReq, DemoStepResponse, SandboxReq,
-                    SandboxResponse, Session, SessionReq, StartResponse, TransferReq, TurnReq, Update)
+                    SandboxResponse, Session, SessionReq, StartResponse, TransferReq, TurnReq, TypedStartReq,
+                    Update)
 from tutor import policy
 from tutor.report import build_summary
 from tutor.sandbox import evaluate
@@ -36,12 +37,44 @@ def health():
     return {'status': 'ok', 'demo_mode': settings.demo_mode, 'llm_configured': settings.llm_configured}
 
 
+@router.get('/topics')
+def topics():
+    """Supported topics, each with a sample question and attempt for the 'type it in' path."""
+    from domains import TOPIC_TITLES, TOPICS
+    from domains.demos import DEMOS
+    out = [{'id': 'linear', 'title': TOPIC_TITLES['linear'], 'question': '2(x + 3) = 14',
+            'sample': ['2x + 3 = 14', '2x = 11', 'x = 5.5']}]
+    for t in TOPICS[1:]:
+        out.append({'id': t, 'title': TOPIC_TITLES[t], 'question': DEMOS[t]['question'],
+                    'sample': DEMOS[t]['confused']})
+    return out
+
+
+def _start(s: Session, simulated: bool = False) -> StartResponse:
+    return StartResponse(session_id=s.id, question=s.question, steps=s.steps, simulated=simulated, domain=s.domain)
+
+
 @router.post('/demo/start', response_model=StartResponse)
 def demo_start(req: DemoStartReq):
-    cache = load_cache(req.persona)
+    if req.topic == 'linear':
+        cache = load_cache(req.persona)
+    else:
+        from domains.demos import demo_lines
+        cache = demo_lines(req.topic, req.persona)
     s = policy.new_session(store.new_id(), cache['question'], cache['lines'], persona=req.persona)
     store.put(s)
-    return StartResponse(session_id=s.id, question=s.question, steps=s.steps, simulated=True)
+    return _start(s, simulated=True)
+
+
+@router.post('/start', response_model=StartResponse)
+def start_typed(req: TypedStartReq):
+    """Typed question and working (no photo). The student is real: nothing is simulated."""
+    lines = [{'text': t.strip()[:120], 'confidence': 1.0} for t in req.steps if t.strip()]
+    if not lines:
+        raise HTTPException(422, 'type at least one line of working')
+    s = policy.new_session(store.new_id(), req.question.strip(), lines)
+    store.put(s)
+    return _start(s)
 
 
 @router.post('/analyze', response_model=StartResponse)
@@ -63,7 +96,7 @@ async def analyze(question_image: UploadFile = File(...), attempt_image: UploadF
         return StartResponse(session_id='', question=t.question, steps=[], needs_retake=True)
     s = policy.new_session(store.new_id(), t.question or lines[0]['text'], lines)
     store.put(s)
-    return StartResponse(session_id=s.id, question=s.question, steps=s.steps)
+    return _start(s)
 
 
 @router.post('/confirm', response_model=Update)
@@ -90,12 +123,16 @@ def demo_step(req: SessionReq):
         s = _session(req.session_id)
         if not s.persona:
             raise HTTPException(409, 'not a simulated session')
-        p = Persona(s.persona)
+        if s.domain != 'linear':
+            from domains.demos import DomainPersona
+            p = DomainPersona(s.persona, s)
+        else:
+            p = Persona(s.persona)
         if s.phase == 'confirm':
             reply = '(confirms the transcription)'
             out = _run(policy.confirm, s, [st.text for st in s.steps], None)
         elif s.phase == 'transfer':
-            steps = p.transfer_steps(s.twin['text'])
+            steps = p.transfer_steps(s.twin if s.domain != 'linear' else s.twin['text'])
             reply = '\n'.join(steps)
             out = _run(policy.submit_transfer, s, steps, p.confidence())
         elif s.phase in ('mastered', 'handoff'):

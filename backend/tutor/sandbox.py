@@ -7,7 +7,7 @@ from __future__ import annotations
 import sympy as sp
 
 from models import SandboxResponse
-from verify.parse import SANDBOX_VARS, Unsupported, free_vars, parse_line, substitute, to_sympy, to_text
+from verify.parse import ALL_FUNCS, SANDBOX_VARS, Unsupported, free_vars, parse_line, substitute, to_sympy, to_text
 
 # claim: 'true form = buggy form', in variables a, b, c (and x where needed)
 SANDBOX_CLAIMS: dict[str, dict] = {
@@ -25,7 +25,7 @@ SANDBOX_CLAIMS: dict[str, dict] = {
 
 
 def evaluate(claim: str, values: dict[str, int]) -> SandboxResponse:
-    line = parse_line(claim, allowed_vars=SANDBOX_VARS)
+    line = parse_line(claim, allowed_vars=SANDBOX_VARS, allowed_funcs=ALL_FUNCS)
     if line.kind != 'eq':
         raise Unsupported('a claim needs exactly one =')
     needed = free_vars(line.left) | free_vars(line.right)
@@ -35,7 +35,9 @@ def evaluate(claim: str, values: dict[str, int]) -> SandboxResponse:
         raise Unsupported('use numbers between -999 and 999')
     vals = {k: v for k, v in values.items() if k in needed}
     lw, rw = substitute(line.left, vals), substitute(line.right, vals)
-    left, right = sp.nsimplify(to_sympy(lw)), sp.nsimplify(to_sympy(rw))
+    left, right = sp.nsimplify(sp.simplify(to_sympy(lw))), sp.nsimplify(sp.simplify(to_sympy(rw)))
+    if any(v.has(sp.zoo, sp.oo, sp.nan) for v in (left, right)):
+        raise Unsupported('not defined for these numbers (division by zero)')
     equal = bool(left == right)
     if equal:
         msg = (f'Both sides give {left} for these numbers. One match does not prove a rule: '

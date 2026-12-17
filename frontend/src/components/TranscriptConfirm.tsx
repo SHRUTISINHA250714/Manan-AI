@@ -21,7 +21,10 @@ let nextKey = 1;
 /** Vision often returns 'Solve: 2(x + 3) = 14'. The server only reads maths, so drop the instruction word;
  *  otherwise the question cannot be parsed and its answer would not be protected by the leak guard. */
 export function cleanQuestion(q: string): string {
-  return q.replace(/^\s*(solve|find|simplify|evaluate)(\s+for)?(\s+x)?\s*[:.,-]?\s*/i, '').trim();
+  // 'Solve: 2(x + 3) = 14' -> '2(x + 3) = 14'. Sentences ('Find the 10th term of ...') are kept whole:
+  // the backend recognises the topic from the words.
+  const rest = q.replace(/^\s*(solve|find|simplify|evaluate)(\s+for)?(\s+x)?\s*[:.,-]?\s*/i, '').trim();
+  return /[A-Za-z]{3,}/.test(rest.replace(/\b(sqrt|sin|cos|tan)\b/g, '')) ? q.trim() : rest;
 }
 
 export default function TranscriptConfirm({ question, steps, questionMismatch, serverMessage, loading, onConfirm, onBack }: Props) {
@@ -101,7 +104,7 @@ export default function TranscriptConfirm({ question, steps, questionMismatch, s
           + Add line
         </button>
         <p className="mt-3 text-xs text-slate-500">
-          Type maths like <span className="font-mono">2(x+3)=14</span> or <span className="font-mono">x=5.5</span>. Use x as the letter.
+          Type maths like <span className="font-mono">2(x+3)=14</span>, <span className="font-mono">a10 = 3 + 9*4</span> or <span className="font-mono">sqrt(9 + 16)</span>.
         </p>
       </section>
 

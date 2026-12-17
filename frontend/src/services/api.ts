@@ -1,5 +1,5 @@
 import type {
-  DemoStepResponse, Persona, SandboxResponse, StartResponse, Summary, Update,
+  DemoStepResponse, Persona, SandboxResponse, StartResponse, Summary, Topic, TopicInfo, Update,
 } from '../types';
 
 const BASE = '/api';
@@ -25,7 +25,9 @@ async function get<T>(path: string): Promise<T> {
 
 export const api = {
   health: () => get<{ status: string; demo_mode: boolean; llm_configured: boolean }>('/health'),
-  startDemo: (persona: Persona) => post<StartResponse>('/demo/start', { persona }),
+  startDemo: (persona: Persona, topic: Topic = 'linear') => post<StartResponse>('/demo/start', { persona, topic }),
+  startTyped: (question: string, steps: string[]) => post<StartResponse>('/start', { question, steps }),
+  topics: () => get<TopicInfo[]>('/topics'),
   analyze: async (question: File, attempt: File) => {
     const fd = new FormData();
     fd.append('question_image', question);

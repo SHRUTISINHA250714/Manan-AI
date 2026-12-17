@@ -63,6 +63,8 @@ class PublicMove(BaseModel):
 class Session(BaseModel):
     id: str
     persona: Optional[Literal['quick', 'confused']] = None
+    domain: str = 'linear'             # 'linear' | 'quadratic' | 'ap' | 'coord' | 'trig'
+    problem: Optional[dict] = None     # recognised problem for non-linear domains (kind + numbers)
     question: str
     steps: list[Step]
     first_error: Optional[int] = None
@@ -102,6 +104,12 @@ SERVER_ONLY_FIELDS = {'correct_step', 'correct_final', 'twin', 'pending_preds', 
 # ---------- request bodies ----------
 class DemoStartReq(BaseModel):
     persona: Literal['quick', 'confused']
+    topic: Literal['linear', 'quadratic', 'ap', 'coord', 'trig'] = 'linear'
+
+
+class TypedStartReq(BaseModel):
+    question: str = Field(min_length=1, max_length=120)
+    steps: list[str] = Field(min_length=1, max_length=20)
 
 
 class ConfirmReq(BaseModel):
@@ -164,6 +172,7 @@ class StartResponse(BaseModel):
     needs_retake: bool = False
     phase: Phase = 'confirm'
     simulated: bool = False
+    domain: str = 'linear'
 
 
 class DemoStepResponse(BaseModel):

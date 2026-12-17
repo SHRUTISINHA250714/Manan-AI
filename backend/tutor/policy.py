@@ -71,7 +71,16 @@ def update(s: Session, message: str, **extra) -> Update:
 def new_session(session_id: str, question: str, lines: list[dict], persona: Optional[str] = None) -> Session:
     steps = [Step(idx=i, text=l['text'], latex=_latex(l['text']), confidence=float(l.get('confidence', 1.0)))
              for i, l in enumerate(lines)]
-    return Session(id=session_id, persona=persona, question=question, steps=steps)
+    s = Session(id=session_id, persona=persona, question=question, steps=steps)
+    _set_domain(s)
+    return s
+
+
+def _set_domain(s: Session) -> None:
+    """Deterministic topic recognition from the question text (never the LLM)."""
+    from domains import detect
+    p = detect(s.question)
+    s.domain, s.problem = ('linear', None) if p is None else (p.domain, p.to_dict())
 
 
 # ---------------------------------------------------------------- confirm
@@ -80,9 +89,13 @@ def confirm(s: Session, texts: list[str], question: Optional[str] = None) -> Upd
         raise PhaseError('already confirmed')
     if question:
         s.question = question.strip()
+        _set_domain(s)
     texts = [t.strip() for t in texts if t.strip()]
     if not texts:
         raise PhaseError('no lines to check')
+    if s.domain != 'linear':
+        from domains import engine
+        return engine.confirm(s, texts)
     old = {st.text: st.confidence for st in s.steps}
     res = verify(texts, s.question)
     s.steps = [Step(idx=i, text=t, latex=_latex(t), confidence=old.get(t, 1.0), status=res.statuses[i])
@@ -138,6 +151,9 @@ def handle_turn(s: Session, text: str, confidence: Optional[int] = None) -> Upda
         raise PhaseError('confirm the transcription first')
     if s.phase in ('mastered', 'handoff'):
         raise PhaseError('this session has ended; see the summary')
+    if s.domain != 'linear':
+        from domains import engine
+        return engine.handle_turn(s, text, confidence)
     if s.phase == 'transfer':                # typed transfer work: one step per line
         steps = [t for t in re.split(r'[\n;]+', text) if t.strip()]
         return submit_transfer(s, steps, confidence)
@@ -278,6 +294,9 @@ def _start_transfer(s: Session, prefix: str = '') -> str:
 def submit_transfer(s: Session, steps: list[str], confidence: Optional[int] = None) -> Update:
     if s.phase != 'transfer' or not s.twin:
         raise PhaseError('no transfer problem is open')
+    if s.domain != 'linear':
+        from domains import engine
+        return engine.submit_transfer(s, steps, confidence)
     _log(s, 'student', ' | '.join(steps), 'transfer')
     r = check_transfer(s, steps)
     s.transfer_attempts.append({'problem': s.twin['text'], 'steps': steps, **r.model_dump()})

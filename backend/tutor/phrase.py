@@ -120,6 +120,8 @@ def classify_rule_based(text: str) -> ReplyClass:
         return ReplyClass(intent='answer', expression=text.strip()[:120])
     if REASON_WORDS.search(text):
         return ReplyClass(intent='rule_restatement')
+    if re.search(r'\d|√|sqrt', text):            # points '(3, 5)', roots '2, 3', '√3/2': graded by the domain
+        return ReplyClass(intent='answer', expression=text.strip()[:120])
     return ReplyClass(intent='off_topic')
 
 

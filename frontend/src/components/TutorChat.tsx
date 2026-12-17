@@ -77,7 +77,7 @@ function MovePanel({ move, steps, sessionId, transferResult, loading, onSubmitTr
     case 'prerequisite':
       return p.stage === 'drill'
         ? <TaskCard label={`Warm-up ${p.index} of ${p.total}`} tone="slate">{p.ask}</TaskCard>
-        : <TaskCard label="Back to brackets">{p.ask}</TaskCard>;
+        : <TaskCard label={p.back ? String(p.back).replace(/\.$/, "").replace(/^Now b/, "B") : "Back to brackets"}>{p.ask}</TaskCard>;
     case 'faded_example':
       return (
         <div className="space-y-3">
@@ -236,7 +236,7 @@ export default function TutorChat(props: Props) {
               <label htmlFor="tutor-answer" className="sr-only">Your answer</label>
               <input id="tutor-answer" className={textInput} value={text} disabled={loading} maxLength={500} autoComplete="off"
                 spellCheck={move?.type === 'teachback'}
-                placeholder={move?.type === 'teachback' ? 'Explain in your own words…' : 'Type your answer, e.g. 2x + 6 = 14'}
+                placeholder={move?.type === 'teachback' ? 'Explain in your own words…' : 'Type your answer'}
                 onChange={(e) => setText(e.target.value)} />
               <button type="submit" className={`${btnPrimary} shrink-0`} disabled={loading || !text.trim()} aria-label="Send answer">
                 {loading ? <Spinner /> : <>Send <span aria-hidden="true">→</span></>}

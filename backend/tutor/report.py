@@ -11,6 +11,13 @@ from tutor.graph import root_cause
 from tutor.moves import HANDOFF_SENTENCE
 
 
+def _label(bug_id: str) -> str:
+    if bug_id in BUG_LABELS:
+        return BUG_LABELS[bug_id]
+    from domains import rule_label
+    return rule_label(bug_id) or bug_id
+
+
 def recurring_pattern(s: Session) -> Optional[str]:
     """Mistake DNA, session only. Describes a pattern in THIS session, never labels the student."""
     counts = Counter(h['bug_id'] for h in s.bug_hits)
@@ -18,7 +25,7 @@ def recurring_pattern(s: Session) -> Optional[str]:
     if not repeated:
         return None
     b = repeated[0]
-    return f'Recurring pattern in this session: "{BUG_LABELS[b]}" was seen {counts[b]} times.'
+    return f'Recurring pattern in this session: "{_label(b)}" was seen {counts[b]} times.'
 
 
 def confidence_flags(s: Session) -> list[str]:
@@ -30,7 +37,12 @@ def teacher_note(s: Session) -> str:
     sim = ' (SIMULATED STUDENT)' if s.persona else ''
     fe = s.first_error
     lines = [f'MANAN AI: note for the teacher{sim}', '', f'Question: {s.question}']
-    if fe is not None:
+    if s.domain != 'linear':
+        from domains import TOPIC_TITLES
+        lines.append(f'Topic: {TOPIC_TITLES.get(s.domain, s.domain)}.')
+    if fe is not None and (s.domain != 'linear' or fe == 0):
+        lines.append(f'First error: line {fe + 1}, "{s.steps[fe].text}", which does not check out.')
+    elif fe is not None:
         lines.append(f'First error: line {fe + 1}, "{s.steps[fe].text}", which does not follow from line {fe}, '
                      f'"{s.steps[fe - 1].text}".')
     bugs = [h for h in s.hypotheses if h.source == 'bug_match']
@@ -38,7 +50,7 @@ def teacher_note(s: Session) -> str:
         for h in bugs:
             lines.append(f'Matched rule (provisional, {h.state}): {h.label}.')
     else:
-        lines.append('Matched rule: none of the seven known patterns matched.')
+        lines.append('Matched rule: none of the known patterns for this topic matched.')
     probes = [e for e in s.log if e.get('move') == 'probe' and e['actor'] == 'student']
     for h in s.hypotheses:
         for ev in h.supports + h.weakens:
@@ -55,10 +67,21 @@ def teacher_note(s: Session) -> str:
             f'{d["ask"]} {"passed" if d["passed"] else "not passed"}' for d in s.drill_results) + '.')
     for t in s.transfer_attempts:
         lines.append(f'Transfer {t["problem"]}: steps valid {t["valid_steps"]}, final answer correct {t["final_correct"]}.')
-    cause, activity = root_cause(s.drill_results)
+    if s.domain != 'linear':
+        from domains.engine import root_cause as domain_root_cause
+        cause, activity = domain_root_cause(s)
+    else:
+        cause, activity = root_cause(s.drill_results)
     lines += [f'Suspected root cause (provisional): {cause}.', f'Suggested activity with a human: {activity}.',
               '', f'{HANDOFF_SENTENCE} All hypotheses above are provisional, not a diagnosis of the student.']
     return '\n'.join(lines)
+
+
+def _mission(s: Session) -> list[dict]:
+    if s.domain != 'linear':
+        from domains.engine import mission
+        return mission(s)
+    return make_mission(s.id)
 
 
 def build_summary(s: Session) -> dict:
@@ -75,7 +98,8 @@ def build_summary(s: Session) -> dict:
         'evidence': [h.model_dump() for h in s.hypotheses],
         'transfer': s.transfer_attempts,
         'teachback': s.teachback,
-        'mission': make_mission(s.id) if outcome == 'mastered' else [],
+        'mission': (_mission(s) if outcome == 'mastered' else []),
+        'domain': s.domain,
         'pattern': recurring_pattern(s),
         'confidence_flags': confidence_flags(s),
         'teacher_note': teacher_note(s) if outcome == 'handoff' else None,
