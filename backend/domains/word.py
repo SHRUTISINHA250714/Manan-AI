@@ -231,7 +231,8 @@ class Word(Domain):
         t = re.sub(r"[’']s\b", '', t)
         t = re.sub(r'\bages?\b|\bpresent\b|\bof the\b|\bthe\b|\bis\b(?=\s*=)', ' ', t)
         t = re.sub(r'(\d)\s*(?:sq\.?\s*m|m\^2|cm\^2|cm|metres?|meters?|m|years?|yrs?|units?)\b', r'\1', t)
-        t = re.sub(r'^\s*(?:∴|therefore|hence|so|thus|answer\s*[:=]?|ans\s*[:=]?)\s*', '', t)
+        # a leading 'so', 'hence', 'answer:'... is filler; whole words only ('son' must stay 'son')
+        t = re.sub(r'^\s*(?:∴|(?:therefore|hence|so|thus)\b|answer\s*[:=]?|ans\b\s*[:=]?)\s*', '', t)
         return ' '.join(t.split()).strip(' .')
 
     def _valid_numbers(self, p: Problem) -> list:
@@ -485,8 +486,10 @@ class Word(Domain):
             c2 = (f'{"in" if sg > 0 else ""} {t} years {"later" if sg > 0 else "earlier"} the ages are '
                   f'{dec(b + sg * t)} and {dec(a + sg * t)}').strip()
         verdict = lambda ok: 'fits' if ok else 'does NOT fit'
-        return (f'Let us test your answer in line {fe + 1} against each sentence of the question. '
-                f'"{s1}" {c1}: that {verdict(ok1)}. "{s2}" {c2}: that {verdict(ok2)}.')
+        lead = f'Let us test your answer in line {fe + 1} against each sentence of the question. '
+        if not s2:   # both facts are in one sentence: quote it once
+            return lead + f'"{s1}" {c1}: that {verdict(ok1)}. {c2}: that {verdict(ok2)}.'
+        return lead + f'"{s1}" {c1}: that {verdict(ok1)}. "{s2}" {c2}: that {verdict(ok2)}.'
 
     # --------------------------------------------------------------- items
     RECT = [(3, 40), (2, 24), (4, 60), (5, 84), (1, 30), (6, 72), (2, 48), (3, 28), (7, 60), (4, 45), (1, 56), (5, 36)]

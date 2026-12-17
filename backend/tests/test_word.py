@@ -66,3 +66,15 @@ def test_word_demos_run_to_a_diagnosis_without_leaking_the_answer():
                 break
         joined = ' '.join(bodies).replace(' ', '').lower()
         assert 'breadth=5,length=8' not in joined and 'length=8' not in joined
+
+
+def test_answer_sentences_finish_the_solution_and_one_sentence_questions_are_quoted_once():
+    p = detect(AGES)
+    for last in ('Son is 5 and father is 15', 'The son is 5 and the father is 15', 'son = 5, father = 15',
+                 'So son = 5, father = 15'):
+        r = verify_lines(W, ['Let son = x, father = 3x', '3x + 5 = 2(x + 5)', 'x = 5', last], p)
+        assert r.first_error is None and r.final_correct, last   # 'son' is not read as 'so' + 'n'
+    q = detect('The product of two consecutive integers is 56. Find the integers.')
+    r = verify_lines(W, ['x(x + 1) = 56', 'x = 7', 'The integers are 7 and 9'], q)
+    msg = W.diagnosis_lead(r.checks[r.first_error], q, r.first_error)
+    assert '""' not in msg and '7 × 9 = 63: that does NOT fit' in msg
