@@ -130,6 +130,10 @@ def _status(question, line):
     ('Evaluate 2 sin 30 + tan 60 cos 30', '= 2.5', 'ok'),
     ('Evaluate 2 sin 30 + tan 60 cos 30', 'sin 30 = √3/2', 'wrong'),
     ('Evaluate 2 sin 30 + tan 60 cos 30', '= 1 + 1/2', 'wrong'),
+    # what the vision model actually returned for a trig photo (production test): LaTeX, 'x' for times, 'deg'
+    ('Evaluate 4 sin 30 deg cos 60 deg', r'= 4 x \sqrt{3}/2 x \sqrt{3}/2', 'wrong'),
+    ('Evaluate 4 sin 30 deg cos 60 deg', r'= 4 \times \frac{1}{2} \times \frac{1}{2}', 'ok'),
+    ('Find the 12th term of the AP 5, 9, 13, ...', 'a12 = 5 + 11 x 4', 'ok'),
 ])
 def test_line_checks(question, line, status):
     assert _status(question, line) == status

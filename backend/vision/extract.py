@@ -40,7 +40,8 @@ the student's attempt.
 - Write the question as written, including its words (e.g. "Find the 10th term of the AP 3, 7, 11, ...").
 - Write each line of the attempt as plain ASCII maths, e.g. 2(x+3)=14, x^2-5x+6=0, a10 = 3 + 9*4,
   d = sqrt((5-2)^2 + (7-3)^2), M = (3, 5), 2 sin 30 + tan 60 cos 30. Use sqrt( ) for a root sign,
-  ^2 for a square, and leave out the degree sign. Keep labels such as a10, S20, d, D, AB as written.
+  ^2 for a square, and * for multiplication (x is only ever the variable). Leave out the degree sign and the
+  word "deg". Plain text only, never LaTeX. Keep labels such as a10, S20, d, D, AB as written.
 - Keep every sign and bracket EXACTLY as written, even if it is mathematically wrong.
 - Do NOT correct, solve, complete or comment on anything.
 - Set crossed_out true for text that is struck through.

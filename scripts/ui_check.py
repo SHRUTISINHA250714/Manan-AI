@@ -5,7 +5,8 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-URL = 'http://localhost:5173/'
+import os
+URL = os.environ.get('MANAN_URL', 'http://localhost:5173/')
 SHOTS = pathlib.Path(__file__).parent / 'shots'
 SHOTS.mkdir(exist_ok=True)
 WIDTHS = [int(w) for w in sys.argv[1:]] or [360, 390, 768, 1024, 1440]

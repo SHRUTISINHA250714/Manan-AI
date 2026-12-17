@@ -13,7 +13,7 @@ from typing import Optional
 import sympy as sp
 
 from domains.base import (Domain, Problem, Reading, Rule, _strip, eval_part, fmt_num, nice, read_labelled,
-                          same_value)
+                          same_value, times_x, unlatex)
 from verify.parse import (ALL_FUNCS, Div, Func, Neg, Num, Pow, Prod, Sum, Unsupported, parse_side, to_sympy,
                           to_text)
 
@@ -137,7 +137,7 @@ class Trig(Domain):
     def recognise(self, question: str) -> Optional[Problem]:
         if not TRIG.search(question):
             return None
-        q = question.replace('−', '-').replace('·', '*')
+        q = times_x(unlatex(question).replace('−', '-').replace('·', '*').replace('×', '*'))
         q = re.sub(r'^.*?\b(evaluate|find the value of|value of|simplify|find|compute|calculate)\b\s*:?\s*', '',
                    q, flags=re.I)
         q = q.strip().rstrip('.?').strip()
@@ -160,7 +160,7 @@ class Trig(Domain):
     def check_line(self, text: str, p: Problem):
         """Override: a fact line ('sin 60 = sqrt(3)/2') is checked against its own trig term."""
         from domains.engine import LineCheck
-        t = _strip(text)
+        t = times_x(_strip(text))
         parts = [x.strip() for x in t.split('=') if x.strip()]
         if not parts:
             return LineCheck('unreadable')

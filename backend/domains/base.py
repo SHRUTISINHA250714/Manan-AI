@@ -120,8 +120,24 @@ _WORDS = re.compile(r'^\s*(=|∴|therefore|hence|so|thus|answer\s*[:=]?|ans\s*[:
 _UNITS = re.compile(r'\s*(units?|sq\.?\s*units|cm|m)\s*\.?\s*$', re.I)
 
 
+def unlatex(t: str) -> str:
+    """What vision models sometimes return: LaTeX (\\sqrt{3}, \\frac{1}{2}, \\times) and 'deg' for degrees."""
+    for _ in range(3):
+        t = re.sub(r'\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}', r'(\1)/(\2)', t)
+        t = re.sub(r'\\sqrt\s*\{([^{}]*)\}', r'sqrt(\1)', t)
+    t = re.sub(r'\\(times|cdot)', '*', t)
+    t = re.sub(r'\\(sin|cos|tan|sqrt)', r'\1', t)
+    t = t.replace('\\left', '').replace('\\right', '').replace('^\\circ', '').replace('\\circ', '')
+    return re.sub(r'\s*\b(deg|degrees?)\b', '', t, flags=re.I)
+
+
+def times_x(t: str) -> str:
+    """'4 x 1/2' -> '4 * 1/2' where x can only mean 'times' (between a number or bracket and a number)."""
+    return re.sub(r'(?<=[\d)])\s+[x×]\s+(?=[\d(√s])', ' * ', t)
+
+
 def _strip(text: str) -> str:
-    t = text.strip()
+    t = unlatex(text.strip())
     for _ in range(3):
         t = _WORDS.sub('', t)
     t = _UNITS.sub('', t).strip().rstrip('.')
@@ -194,7 +210,7 @@ def eval_part(p: str, funcs=ALL_FUNCS) -> tuple[Optional[str], Optional[Value]]:
 
 def read_labelled(text: str, funcs=ALL_FUNCS) -> Reading:
     """Generic line reader: 'a10 = 3 + 9 × 4 = 39', 'AB = sqrt(9 + 16) = 5', 'M = (3, 5)', '2 × 1/2'."""
-    t = _strip(text)
+    t = times_x(_strip(text))
     if not t:
         return Reading('unreadable')
     approx = bool(re.search(r'\d\.\d', t))
