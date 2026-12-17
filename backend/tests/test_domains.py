@@ -306,7 +306,7 @@ def test_editing_the_question_at_confirm_switches_topic():
 
 def test_topics_endpoint_lists_all_six():
     t = c.get('/api/topics').json()
-    assert [x['id'] for x in t] == ['linear', 'quadratic', 'ap', 'coord', 'trig', 'interest']
+    assert [x['id'] for x in t] == ['linear', 'quadratic', 'ap', 'coord', 'trig', 'interest', 'word']
 
 
 # ------------------------------------------------------------------ strict mastery on transfer

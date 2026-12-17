@@ -13,12 +13,13 @@ from domains.coord import DOMAIN as COORD
 from domains.interest import DOMAIN as INTEREST
 from domains.quadratic import DOMAIN as QUAD
 from domains.trig import DOMAIN as TRIG
+from domains.word import DOMAIN as WORD
 
-DOMAINS: dict[str, Domain] = {d.name: d for d in (INTEREST, TRIG, COORD, AP, QUAD)}
-TOPICS = ['linear', 'quadratic', 'ap', 'coord', 'trig', 'interest']
+DOMAINS: dict[str, Domain] = {d.name: d for d in (INTEREST, WORD, TRIG, COORD, AP, QUAD)}
+TOPICS = ['linear', 'quadratic', 'ap', 'coord', 'trig', 'interest', 'word']
 TOPIC_TITLES = {'linear': 'Linear equations', 'quadratic': QUAD.title, 'ap': AP.title,
                 'coord': COORD.title, 'trig': TRIG.title,
-                'interest': INTEREST.title}
+                'interest': INTEREST.title, 'word': WORD.title}
 
 
 def detect(question: str) -> Optional[Problem]:

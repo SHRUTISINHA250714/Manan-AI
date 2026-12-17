@@ -65,7 +65,7 @@ def update(s: Session, message: str, **extra) -> Update:
     return Update(session_id=s.id, phase=s.phase, steps=s.steps, first_error=s.first_error,
                   ledger=_typed(s.hypotheses), ledger_note=s.ledger_note,
                   move=PublicMove(type=pm.type, payload=pm.payload) if pm else None,
-                  message=message, struggle=s.struggle, rung=s.rung, **extra)
+                  message=message, struggle=s.struggle, rung=s.rung, last_experiment=s.last_experiment, **extra)
 
 
 def _typed(hyps):
@@ -73,8 +73,28 @@ def _typed(hyps):
     return typed(hyps)
 
 
+def _same(a, b) -> bool:
+    try:
+        return abs(float(a) - float(b)) < 1e-9
+    except (TypeError, ValueError):
+        return str(a) == str(b)
+
+
+def record_experiment(s: Session, ask: str, answer: str, predicted: dict, matched: dict) -> None:
+    """After a probe is answered (never before): what each explanation predicted, and which one matched.
+    Shown in the Lab as an experiment result; the probe is never the student's own problem."""
+    s.experiments += 1
+    labels = {h.id: h.label for h in s.hypotheses}
+    s.last_experiment = {
+        'n': s.experiments, 'ask': ask, 'reply': answer,
+        'results': [{'id': k, 'label': labels.get(k, k), 'predicted': str(v), 'match': bool(matched.get(k))}
+                    for k, v in predicted.items()],
+    }
+
+
 def new_session(session_id: str, question: str, lines: list[dict], persona: Optional[str] = None) -> Session:
-    steps = [Step(idx=i, text=l['text'], latex=_latex(l['text']), confidence=float(l.get('confidence', 1.0)))
+    steps = [Step(idx=i, text=l['text'], latex=_latex(l['text']), confidence=float(l.get('confidence', 1.0)),
+                  box=l.get('box'), alt=l.get('alt', ''))
              for i, l in enumerate(lines)]
     s = Session(id=session_id, persona=persona, question=question, steps=steps)
     _set_domain(s)
@@ -101,9 +121,10 @@ def confirm(s: Session, texts: list[str], question: Optional[str] = None) -> Upd
     if s.domain != 'linear':
         from domains import engine
         return engine.confirm(s, texts)
-    old = {st.text: st.confidence for st in s.steps}
+    old = {st.text: st for st in s.steps}
     res = verify(texts, s.question)
-    s.steps = [Step(idx=i, text=t, latex=_latex(t), confidence=old.get(t, 1.0), status=res.statuses[i])
+    s.steps = [Step(idx=i, text=t, latex=_latex(t), confidence=old[t].confidence if t in old else 1.0,
+                    box=old[t].box if t in old else None, alt=old[t].alt if t in old else '', status=res.statuses[i])
                for i, t in enumerate(texts)]
     if res.question_mismatch:
         return update(s, _say(s, 'Line 1 does not match the question. Could you check the first line '
@@ -127,6 +148,9 @@ def confirm(s: Session, texts: list[str], question: Optional[str] = None) -> Upd
         from tutor import repair
         return update(s, repair.start(s, texts, prefix='Every line so far checks out, but the solution is not '
                                                        'finished yet.'))
+    from tutor import misread
+    if misread.should_ask(s, texts, res.first_error):
+        return update(s, misread.ask(s, texts, res.first_error))
     return update(s, diagnose_at(s, texts, res.first_error))
 
 
@@ -163,6 +187,10 @@ def handle_turn(s: Session, text: str, confidence: Optional[int] = None) -> Upda
         raise PhaseError('confirm the transcription first')
     if s.phase in ('mastered', 'handoff'):
         raise PhaseError('this session has ended; see the summary')
+    s.last_experiment = None
+    if s.phase == 'reread':
+        from tutor import misread
+        return misread.handle(s, text)
     if s.phase == 'repair':
         from tutor import repair
         return repair.handle(s, text)
@@ -197,6 +225,8 @@ def handle_turn(s: Session, text: str, confidence: Optional[int] = None) -> Upda
         if v is not None:
             preds = {k: moves.pred_value(p) for k, p in s.pending_preds.items()}
             apply_evidence(s.hypotheses, preds, v)
+            record_experiment(s, mv.payload.get('ask', ''), text, dict(s.pending_preds),
+                              {k: (pv is not None and _same(pv, v)) for k, pv in preds.items()})
         s.pending_preds = {}
         s.phase = 'teach'
         return update(s, _after_probe(s))

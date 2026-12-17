@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { ChatItem, Move, Phase, SandboxResponse, Step, TransferResult } from '../types';
+import type { ChatItem, Experiment, Move, Phase, SandboxResponse, Step, TransferResult } from '../types';
 import { RUNG_LABEL } from '../status';
 import { btnPrimary, btnSmall, sectionLabel, textInput } from '../ui';
 import Maths from './Maths';
@@ -7,6 +7,8 @@ import RepresentationTabs, { type Views } from './RepresentationTabs';
 import Sandbox from './Sandbox';
 import Spinner from './Spinner';
 import TransferCard from './TransferCard';
+import ExperimentCard from './ExperimentCard';
+import PhotoCrop from './PhotoCrop';
 import TutorAvatar, { moodFor } from './TutorAvatar';
 
 interface Props {
@@ -17,6 +19,8 @@ interface Props {
   sessionId: string;
   steps: Step[];
   rung: number;
+  photo?: string | null;                  // the student's processed attempt photo (memory only)
+  experiment?: Experiment | null;         // the probe just answered
   transferResult: TransferResult | null;
   onSend: (text: string, confidence?: number) => void;
   onSubmitTransfer: (steps: string[], confidence?: number) => void;
@@ -38,10 +42,24 @@ function TaskCard({ label, children, tone = 'indigo' }: { label: string; childre
   );
 }
 
-function MovePanel({ move, steps, sessionId, transferResult, loading, onSubmitTransfer, onSandboxResult }:
-  Pick<Props, 'steps' | 'sessionId' | 'transferResult' | 'loading' | 'onSubmitTransfer' | 'onSandboxResult'> & { move: Move }) {
+function MovePanel({ move, steps, sessionId, transferResult, loading, onSubmitTransfer, onSandboxResult, onSend, photo }:
+  Pick<Props, 'steps' | 'sessionId' | 'transferResult' | 'loading' | 'onSubmitTransfer' | 'onSandboxResult' | 'onSend' | 'photo'> & { move: Move }) {
   const p = move.payload;
   switch (move.type) {
+    case 'misread': {
+      const n = p.line as number;
+      const box = steps[n]?.box;
+      return (
+        <TaskCard label={`Did I read line ${n + 1} right?`} tone="amber">
+          <div className="flex flex-wrap items-center gap-3 text-sm font-normal">
+            {photo && box && <PhotoCrop url={photo} box={box} height={52} label={`Your handwriting for line ${n + 1}`} />}
+            <span><span className="text-slate-500">I read: </span><span className="font-mono text-base text-slate-900">{p.text}</span></span>
+          </div>
+          <p className="mt-2 text-sm font-normal">If that is not what you wrote, type the line exactly as it is on your page.</p>
+          <button type="button" className={`${btnSmall} mt-2`} disabled={loading} onClick={() => onSend('yes')}>Yes, that is what I wrote</button>
+        </TaskCard>
+      );
+    }
     case 'probe':
       return (
         <TaskCard label="Diagnostic question">
@@ -160,9 +178,28 @@ function MovePanel({ move, steps, sessionId, transferResult, loading, onSubmitTr
 
 const MULTI_LINE = ['repair'];
 const LADDER_MOVES = ['counterexample', 'representation', 'prerequisite', 'faded_example'];
+const STATION = ['Test the rule', 'Another view', 'Basics', 'Worked steps'];
+
+/** The four teaching approaches as stations on a lab bench: done, current, still to come. */
+function Stations({ rung, label }: { rung: number; label: string }) {
+  return (
+    <div className="flex items-center gap-1.5" role="img" aria-label={`Approach ${rung + 1} of 4: ${label}`}>
+      {STATION.map((s, i) => (
+        <span key={s} className="flex items-center gap-1.5">
+          {i > 0 && <span aria-hidden="true" className={`h-0.5 w-3 rounded-full sm:w-5 ${i <= rung ? 'bg-indigo-400' : 'bg-slate-200'}`} />}
+          <span title={s} className={`station flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold transition-all duration-500 ${
+            i < rung ? 'bg-indigo-100 text-indigo-600' : i === rung ? 'station-on bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/40' : 'bg-slate-100 text-slate-400'}`}>
+            {i + 1}
+          </span>
+        </span>
+      ))}
+      <span className="ml-1 hidden text-xs font-semibold text-indigo-800 sm:inline">{label}</span>
+    </div>
+  );
+}
 
 export default function TutorChat(props: Props) {
-  const { chat, move, phase, loading, sessionId, rung, onSend, demo } = props;
+  const { chat, move, phase, loading, sessionId, rung, onSend, demo, experiment } = props;
   const [text, setText] = useState('');
   const [lastClaim, setLastClaim] = useState<Claim | null>(null);
   const [lastViews, setLastViews] = useState<Views | null>(null);
@@ -202,22 +239,21 @@ export default function TutorChat(props: Props) {
             <p className="text-xs text-slate-500" aria-live="polite">{loading ? 'Checking your line…' : move?.type === 'probe' ? 'Testing an idea' : 'Listening'}</p>
           </div>
         </div>
-        {ladder && (
-          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
-            Approach {rung + 1} of 4 · {RUNG_LABEL[move!.type]}
-          </span>
-        )}
+        {ladder && <Stations rung={rung} label={RUNG_LABEL[move!.type]} />}
       </div>
 
       <div className="min-h-0 flex-1 space-y-3 lg:overflow-y-auto lg:pr-1" aria-live="polite" aria-relevant="additions">
         {chat.map((c, i) => c.from === 'tutor' ? (
-          <div key={i} ref={i === lastTutor ? lastTutorRef : undefined} className="fade-in flex items-start gap-2 scroll-mt-20 lg:scroll-mt-2">
+          <div key={i} ref={i === lastTutor ? lastTutorRef : undefined} className="space-y-3 scroll-mt-20 lg:scroll-mt-2">
+          {i === lastTutor && experiment && <ExperimentCard key={`exp-${experiment.n}`} e={experiment} />}
+          <div className="fade-in flex items-start gap-2">
             <TutorAvatar size={28} still className="mt-1 hidden sm:inline-block" />
             <div className={`max-w-[92%] rounded-2xl rounded-tl-sm border px-3.5 py-2.5 text-slate-900 shadow-sm transition-all duration-300 ${
               i === lastTutor ? 'border-indigo-200 bg-gradient-to-br from-indigo-50 to-violet-50 text-base' : 'border-indigo-100 bg-indigo-50/60 text-sm text-slate-700'}`}>
               <p className="mb-0.5 text-xs font-semibold text-indigo-700">Manan</p>
               <p data-role="tutor-msg" className="whitespace-pre-line">{c.text}</p>
             </div>
+          </div>
           </div>
         ) : (
           <div key={i} className="fade-in flex justify-end">

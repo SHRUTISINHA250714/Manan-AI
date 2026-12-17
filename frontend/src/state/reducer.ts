@@ -1,5 +1,5 @@
 import type {
-  ChatItem, Hypothesis, Move, Persona, Phase, SandboxResponse, StartResponse, Step, Summary,
+  ChatItem, Experiment, Hypothesis, Move, Persona, Phase, SandboxResponse, StartResponse, Step, Summary,
   TransferResult, Update,
 } from '../types';
 
@@ -20,6 +20,8 @@ export interface State {
   struggle: number;
   questionMismatch: boolean;
   needsRetake: boolean;
+  retakeReason: string;
+  experiment: Experiment | null;       // the probe just answered (deviation: not in the PDF's state list)
   sandbox: SandboxResponse | null;
   transferResult: TransferResult | null;
   summary: Summary | null;
@@ -33,7 +35,7 @@ export interface State {
 export const initialState: State = {
   screen: 'start', sessionId: null, question: '', phase: 'confirm', steps: [], firstError: null,
   ledger: [], ledgerNote: '', move: null, chat: [], rung: 0, struggle: 0, questionMismatch: false,
-  needsRetake: false, sandbox: null, transferResult: null, summary: null, demoPersona: null,
+  needsRetake: false, retakeReason: '', experiment: null, sandbox: null, transferResult: null, summary: null, demoPersona: null,
   selectedStep: null, loading: false, error: null, lastAction: null,
 };
 
@@ -57,7 +59,7 @@ function applyUpdate(s: State, u: Update): State {
     ...s,
     sessionId: u.session_id, phase: u.phase, steps: u.steps, firstError: u.first_error,
     ledger: u.ledger, ledgerNote: u.ledger_note, move: u.move, rung: u.rung, struggle: u.struggle,
-    questionMismatch: u.question_mismatch,
+    questionMismatch: u.question_mismatch, experiment: u.last_experiment ?? null,
     transferResult: u.transfer_result ?? s.transferResult,
     chat: u.message ? [...s.chat, { from: 'tutor', text: u.message }] : s.chat,
     screen: u.phase === 'confirm' ? 'confirm' : ended ? s.screen : 'workspace',
@@ -74,7 +76,7 @@ export function reducer(s: State, a: Action): State {
                question: a.data.question, steps: a.data.steps };
     case 'ANALYZED':
       return a.data.needs_retake
-        ? { ...s, loading: false, needsRetake: true }
+        ? { ...s, loading: false, needsRetake: true, retakeReason: a.data.retake_reason ?? '' }
         : { ...initialState, screen: 'confirm', sessionId: a.data.session_id, question: a.data.question,
             steps: a.data.steps };
     case 'CONFIRMED':

@@ -91,9 +91,12 @@ async def analyze(question_image: UploadFile = File(...), attempt_image: UploadF
         t = transcribe(imgs[0][0], imgs[0][1], imgs[1][0], imgs[1][1])
     except VisionUnavailable as e:
         raise HTTPException(503, str(e))
-    lines = [{'text': l.text, 'confidence': l.confidence} for l in t.lines if not l.crossed_out]
+    # A photo line is never fully trusted (1.0 means typed), so the 'did I read it right?' check can still run.
+    lines = [{'text': l.text, 'confidence': min(l.confidence, 0.99), 'box': l.box, 'alt': l.alt}
+             for l in t.lines if not l.crossed_out]
     if t.needs_retake or not lines:
-        return StartResponse(session_id='', question=t.question, steps=[], needs_retake=True)
+        return StartResponse(session_id='', question=t.question, steps=[], needs_retake=True,
+                             retake_reason=t.retake_reason or ('' if lines else 'not_maths'))
     s = policy.new_session(store.new_id(), t.question or lines[0]['text'], lines)
     store.put(s)
     return _start(s)

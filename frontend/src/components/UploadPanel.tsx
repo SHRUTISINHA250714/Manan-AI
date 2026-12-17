@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Camera, Check, FileText, FolderOpen, ImagePlus, Rows3, Scissors, Sun, type LucideIcon } from 'lucide-react';
 import { btnPrimary, btnSecondary, btnSmall, card } from '../ui';
 import Spinner from './Spinner';
+import { preparePhoto, QUALITY_TEXT, RETAKE_TEXT, type Prepared } from '../lib/photo';
 import TutorAvatar from './TutorAvatar';
 
 interface Props {
-  onAnalyze: (question: File, attempt: File) => void;
+  onAnalyze: (question: File, attempt: File, attemptUrl: string | null) => void;
   needsRetake: boolean;
+  retakeReason?: string;
   loading: boolean;
   onBack: () => void;
 }
@@ -34,12 +36,13 @@ interface SlotProps {
   hint: string;
   file: File | null;
   error: string | null;
+  warning: string;
   disabled: boolean;
   onPick: (f: File) => void;
   onRemove: () => void;
 }
 
-function PhotoSlot({ n, icon: Icon, id, title, hint, file, error, disabled, onPick, onRemove }: SlotProps) {
+function PhotoSlot({ n, icon: Icon, id, title, hint, file, error, warning, disabled, onPick, onRemove }: SlotProps) {
   const browseRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -109,26 +112,43 @@ function PhotoSlot({ n, icon: Icon, id, title, hint, file, error, disabled, onPi
         </div>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+      {!error && warning && (
+        <p role="status" data-role="quality-warning" className="fade-in mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {warning} You can still use it, but a clearer photo means fewer lines to check.
+        </p>
+      )}
     </div>
   );
 }
 
-export default function UploadPanel({ onAnalyze, needsRetake, loading, onBack }: Props) {
+export default function UploadPanel({ onAnalyze, needsRetake, retakeReason = '', loading, onBack }: Props) {
   const [question, setQuestion] = useState<File | null>(null);
   const [attempt, setAttempt] = useState<File | null>(null);
+  const [prepared, setPrepared] = useState<{ q: Prepared | null; a: Prepared | null }>({ q: null, a: null });
   const [errors, setErrors] = useState<{ q: string | null; a: string | null }>({ q: null, a: null });
 
+  // Each photo is straightened, shrunk and contrast-stretched in the browser as soon as it is picked; a dark or
+  // blurry photo gets a warning while the student can still retake it.
   const pick = (which: 'q' | 'a') => (f: File) => {
     const err = validate(f);
     setErrors((e) => ({ ...e, [which]: err }));
-    if (!err) (which === 'q' ? setQuestion : setAttempt)(f);
+    if (err) return;
+    (which === 'q' ? setQuestion : setAttempt)(f);
+    setPrepared((p) => ({ ...p, [which]: null }));
+    preparePhoto(f).then((pr) => setPrepared((p) => ({ ...p, [which]: pr })));
   };
+  const drop = (which: 'q' | 'a') => () => {
+    (which === 'q' ? setQuestion : setAttempt)(null);
+    setPrepared((p) => ({ ...p, [which]: null }));
+  };
+  const ready = !!question && !!attempt && !!prepared.q && !!prepared.a;
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5">
       {needsRetake && !loading && (
         <div role="alert" className="fade-in rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <span className="font-semibold">The photo was hard to read.</span> Please retake it in good light, flat and upright.
+          <span className="font-semibold">The photo was hard to read.</span>{' '}
+          {RETAKE_TEXT[retakeReason] ?? 'Please retake it in good light, flat and upright.'}
         </div>
       )}
 
@@ -151,9 +171,9 @@ export default function UploadPanel({ onAnalyze, needsRetake, loading, onBack }:
       ) : (
         <div className="stagger grid gap-5 md:grid-cols-2">
           <PhotoSlot n={1} icon={FileText} id="question" title="The question" hint="The printed or written question." file={question}
-            error={errors.q} disabled={loading} onPick={pick('q')} onRemove={() => setQuestion(null)} />
+            error={errors.q} warning={QUALITY_TEXT[prepared.q?.quality ?? 'ok']} disabled={loading} onPick={pick('q')} onRemove={drop('q')} />
           <PhotoSlot n={2} icon={Rows3} id="attempt" title="Your working" hint="Every line of your attempt, top to bottom." file={attempt}
-            error={errors.a} disabled={loading} onPick={pick('a')} onRemove={() => setAttempt(null)} />
+            error={errors.a} warning={QUALITY_TEXT[prepared.a?.quality ?? 'ok']} disabled={loading} onPick={pick('a')} onRemove={drop('a')} />
         </div>
       )}
 
@@ -178,8 +198,8 @@ export default function UploadPanel({ onAnalyze, needsRetake, loading, onBack }:
         <button type="button" className={btnSecondary} onClick={onBack} disabled={loading}>
           <span aria-hidden="true">←</span> Back
         </button>
-        <button type="button" className={btnPrimary} disabled={!question || !attempt || loading}
-          onClick={() => question && attempt && onAnalyze(question, attempt)}>
+        <button type="button" className={btnPrimary} disabled={!ready || loading}
+          onClick={() => ready && onAnalyze(prepared.q!.file, prepared.a!.file, prepared.a!.url)}>
           {loading ? <Spinner label="Reading…" /> : <>Read my working <span aria-hidden="true">→</span></>}
         </button>
       </div>

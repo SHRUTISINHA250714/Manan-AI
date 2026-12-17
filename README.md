@@ -6,11 +6,14 @@
 
 A Class 10 student uploads **two photos**: the maths question, and their own handwritten attempt. MANAN AI:
 
-1. **Reads** every line of the working (Google Gemini). The student **confirms or corrects** the transcription
-   before anything is graded.
+1. **Reads** every line of the working (Google Gemini, **twice**, with two different prompts). Lines the two
+   readings disagree on are flagged, and each line is shown next to a **crop of the student's own photo**. The
+   student **confirms or corrects** the transcription before anything is graded, and if a line would be right with
+   one commonly misread character (a 3 read for an 8), the tutor asks "is that what you wrote?" before calling it a
+   mistake.
 2. **Checks every line against the one before it**, with exact maths (SymPy), and marks the first line where the
    solution changed: *"Check this step"*, never "wrong".
-3. **Works out why.** It matches that line against a library of **29 known wrong rules**, and also keeps
+3. **Works out why.** It matches that line against a library of **34 known wrong rules**, and also keeps
    "it was a slip" and "a gap in the basics" as possible explanations. Each mistake is typed as a **calculation
    slip**, a **rule error**, or a **logic error** (the numbers are right, but the method does not fit the
    situation).
@@ -25,7 +28,8 @@ A Class 10 student uploads **two photos**: the maths question, and their own han
 
 Topics (each narrow on purpose, so every step can be checked exactly): **linear equations, quadratic
 equations, arithmetic progressions, coordinate geometry, trigonometric values** (NCERT Class 10), plus **simple
-and compound interest**, added to show logic errors in word problems.
+and compound interest**, added to show logic errors, and **word problems** (rectangle area, consecutive
+integers, ages), where the tutor checks the **equation the student set up** against each sentence of the question.
 
 ## Technology
 
@@ -37,7 +41,7 @@ and compound interest**, added to show logic errors in word problems.
 | Correctness | **SymPy**, behind the project's own whitelist parser | Every grade is exact maths. Student text never reaches `eval` or `sympify` |
 | AI (LLM) | **Google Gemini** (`gemini-3.5-flash-lite`) | Only for reading photos, classifying a reply ("I don't know", off-topic) and optional rewording. **Never the judge of correctness** |
 | Hosting | **Vercel**: static frontend + one Python serverless function | Sessions travel with the browser, **encrypted** (Fernet), because serverless functions keep no memory |
-| Tests | pytest (306 backend tests), Playwright + Edge for browser checks | See Section 6 |
+| Tests | pytest (322 backend tests), Playwright + Edge for browser checks | See Section 6 |
 
 ## Where to find what the brief asks for
 
@@ -86,7 +90,7 @@ positioning**, which I have not tested.
 **What MANAN AI does differently is narrow:**
 
 1. **Competing hypotheses, tested, not guessed.** The first wrong line is matched against a deterministic library
-   of **29 known wrong rules** ("bugs") across the six topics, plus two baseline explanations: *a slip* and *a gap
+   of **34 known wrong rules** ("bugs") across the seven topics, plus two baseline explanations: *a slip* and *a gap
    in arithmetic or signs*. These sit in an **evidence ledger** the student can see.
 2. **A probe chosen because the hypotheses disagree.** The system asks the one question where the explanations
    predict *different* answers. For `2(x+3)=14 → 2x+3=14`: "Work out 3(x + 2) when x = 1". The wrong rule predicts
@@ -145,7 +149,7 @@ every grade.
   whitelist tokenizer and our own parser, with limits on length, digits, powers and nesting. A test scans the
   source for banned calls.
 
-### 3.1 Six topics, one loop
+### 3.1 Seven topics, one loop
 
 Linear equations use the original engine (each line has the same solution set as the line before it). The five
 other topics share one engine (`backend/domains/`). The question is read into a **problem** (kind and numbers), and
@@ -161,6 +165,7 @@ letters (`a_n = a + (n − 1)d`) is shown as **not checked**, never as wrong.
 | AP | 10th term of `3, 7, 11, …` | value of each labelled quantity (`d`, `a10`, `S12`) | a + nd instead of a + (n − 1)d · d taken backwards · sum without n/2 |
 | Coordinates | distance `(2, 3)` to `(5, 7)` | value of `d`, `d²`, the point or its x / y | no square root · differences added · coordinates added · midpoint by subtraction · midpoint not halved · section ratio swapped · ratio ignored |
 | Trigonometry | `2 sin 30° + tan 60° cos 30°` | value; a fact line like `sin 30 = 1/2` is checked against its own term | sin and cos swapped · tan upside down · sin²θ read as 2 sin θ |
+| Word problems | "The length of a rectangle is 3 m more than its breadth. Its area is 40 m²." | an **equation** is right when the real values of the unknowns make it true (`x(x + 3) = 40` with x = 5 or x = 8, whatever the letter stands for); a value line by its role (`length = 8`, `son = 5`); "The integers are 7 and 8" as an answer | **logic:** perimeter written for area · years added for one person only · "n times" on the wrong person · consecutive odd numbers as x, x + 1 · negative root kept |
 | Interest | compound interest on ₹8000, 2 years, 10% | value of `A`, `CI`/`SI`, `P`, `R`, `n`, or a year-by-year balance (`A1 = 8800`); `₹`, `Rs`, `8,000` and `10%` are read | **logic:** simple interest used for compound · amount given for interest (or the reverse) · half-yearly ignored · months used as years; **rule:** R not divided by 100 |
 
 Trig wrong rules are **transformations of the expression tree** (swap sin and cos, invert tan), so their
@@ -191,7 +196,7 @@ symbols drift behind the home page, and each step and topic has an icon.
 Every page shares one look, in the same indigo-to-violet colours: a sticky see-through header with a
 journey bar (an icon for each of the five steps, a shimmer as it fills), pages that fade up when they open,
 sections that appear as you scroll, cards that lift on hover, and a site footer. The home page is a full landing
-page (a live-looking preview of the tutor at work, how it works, the three kinds of mistake, the six topics, a
+page (a live-looking preview of the tutor at work, how it works, the three kinds of mistake, the seven topics, a
 comparison with answer apps). Upload has drag-and-drop zones and photo tips; typing has a live preview of each
 line; confirming shows how sure the reader was about each line; the Lab has a connected step timeline and
 evidence meters; the summary opens with a banner (maths-symbol confetti on mastery) and four stat tiles.
@@ -200,6 +205,56 @@ I chose this over a downloaded 3D model on purpose: a three.js scene plus a glTF
 the students this is for often use low-end Android phones on mobile data. The character is a few kilobytes, needs
 no network, is hidden from screen readers (the words carry the meaning), and stops moving for anyone who has
 "reduce motion" switched on.
+
+### 3.4 Word problems: checking the setup, not only the algebra
+
+In a word problem most mistakes happen **before** the algebra: the sentence becomes the wrong equation. The
+algebra after it can be perfect, so a checker that only compares line with line would mark every later line as
+"follows correctly" and never find the real problem. `backend/domains/word.py` does three things instead:
+
+1. **An equation is checked against the situation.** The question is read (by regular expressions, not by the
+   LLM) into one of three families, and SymPy works out the true value of each unknown (breadth 5, length 8). A
+   line like `x(x + 3) = 40` is right if *some* unknown makes it true, so it does not matter whether the student's
+   x is the breadth or the length. `2(x + x + 3) = 40` is true for neither, so it is the first changed line.
+2. **The wrong equation is matched to a wrong rule** by solving the situation the way the rule would: the
+   "perimeter for area" rule gives breadth 8.5, and 2(8.5 + 11.5) = 40, so that rule explains the line. The
+   following lines (`4x + 6 = 40`, `x = 8.5`, the answer) are marked as *following from* line 2, not as new errors.
+3. **The tutor points at the sentence, not the answer.** For a wrong equation: *"Line 2 is the equation you
+   built from the question. Your algebra may be fine; the question is whether the equation says what this
+   sentence says: 'Its area is 40 m².'"* For a wrong final answer it tests **the student's own numbers** against
+   each sentence: *"10 is 6 more than 4: that does NOT fit. 10 × 4 = 40: that fits."* Neither gives away the
+   right equation or the right numbers. The teaching table uses a different rectangle (area and perimeter side by
+   side), never this problem's numbers.
+
+### 3.5 Bad handwriting
+
+A misread digit looks exactly like a student's mistake, and teaching a misconception the student does not have
+is the worst thing this tutor can do. So the photo path has four layers:
+
+| Layer | What happens | Where |
+|---|---|---|
+| Before sending | The photo is turned upright (EXIF), shrunk to 1800 px, made grey and contrast-stretched in the browser. A dark or blurry photo gets a warning while the student can still retake it (mean brightness, and the variance of the Laplacian as a sharpness measure) | `frontend/src/lib/photo.ts` |
+| Two readings | Gemini reads the page twice in parallel: once normally, once character by character with a list of easily confused pairs (1/7, 4/9, 3/8, 5/6, + / −, x / ×). A line the two readings disagree on gets low confidence and keeps the other reading | `backend/vision/extract.py` (`merge_readings`) |
+| The student confirms | Each line is shown beside a **crop of their own photo** (Gemini returns where each line is), with "I also read it as … · Use this" when the readings differ. A retake message says *why* (too dark, cut off, sideways, several questions) | `TranscriptConfirm.tsx`, `PhotoCrop.tsx`, `UploadPanel.tsx` |
+| Before diagnosing | If the first changed line came from a photo and either the reader was unsure or **one** confusable character would make it follow, the tutor asks *"Is line 3 exactly '2x = 3'? Reply yes, or type the line as you wrote it."* It never says which character. "Yes" starts the diagnosis; a retyped line is checked again | `backend/tutor/misread.py`, new phase `reread` |
+
+Typed lines, demo lines and lines the student edited are trusted, and never asked about. The photo stays in the
+browser's memory for the crops; it is never stored.
+
+### 3.6 The Misconception Lab as an experiment bench
+
+The Lab already ran experiments (a probe is an experiment whose possible results are the explanations'
+predictions), so the screen now shows them that way, with CSS and SVG only (no extra libraries) and no motion for
+anyone with "reduce motion" on:
+
+- **Experiment result card.** After the student answers a probe, never before, a card shows what each
+  explanation predicted, ticks the one their answer matched, and says which way the evidence moved.
+- **Beakers in the evidence ledger.** Each explanation's liquid level shows its state (ruled out → supported), and
+  bubbles rise when new evidence arrives.
+- **A pipeline of steps.** Reasoning flows down the step timeline and stops at a pulsing valve on the first line
+  that changed the solution.
+- **A balance in the sandbox.** The two sides of the student's rule are weighed: level when equal, tipped when not.
+- **Four stations.** The four teaching approaches are shown as stations on a bench: done, current, still to come.
 
 ### Architecture
 
@@ -299,7 +354,7 @@ attempt per topic, each with a mistake. This path is a real student, not simulat
 
 | RQ | Question | How it is tested | Result |
 |---|---|---|---|
-| RQ1 | Can the photo be transcribed reliably enough to grade? | Live Gemini on a sample photo; the student confirm step catches misreads | 1 synthetic image only (see 6.3). **Real handwriting not yet measured.** |
+| RQ1 | Can the photo be transcribed reliably enough to grade? | Live Gemini on sample photos read twice; disagreements flagged; each line confirmed beside its photo crop; a one-character misread asked about before diagnosis (`test_photo.py`) | Synthetic images only (see 6.3). **Real handwriting not yet measured.** |
 | RQ2 | Do the hypotheses match the right wrong rule? | `test_bugs.py`, synthetic evaluation | 26/26 tests; 21/21 synthetic bug cases |
 | RQ3 | Does the probe actually discriminate? | `test_probes.py`: every probe template separates its rule from a slip | 20/20 tests |
 | RQ4 | Does the ladder escalate and stop correctly? | `test_policy.py`: rungs never repeated, fresh items, idk counted, unreadable not counted | 11/11 tests |
@@ -314,7 +369,7 @@ attempt per topic, each with a mistake. This path is a real student, not simulat
 $ python -m pytest -q
 ........................................................................ [ 51%]
 ....................................................................     [100%]
-306 passed in 8.4s
+322 passed in 10.6s
 ```
 
 | File | What it checks | Brief cases | Result |
@@ -331,6 +386,8 @@ $ python -m pytest -q
 | `test_domains.py` | **new examples, new topics**: functions off by default; unsafe input still rejected; topic recognition (12 phrasings, 6 that must *not* match); 40 line checks incl. every equivalent quadratic form, labelled AP chains, x / y midpoint lines, trig fact lines, decimals; every one of the 15 new rules detected from a typical wrong line; an unknown slip matches no rule; every rule probe-able; every sandbox claim a real counterexample; both students in all four topics; no answer in any message before mastery; typed start; strict transfer | TC09 (formula application), TC11–19, 24–26 per topic | 125 passed |
 | `test_repair.py` | **finish your own solution**: after a fix, old lines are marked to redo; correct lines are accepted one or several at a time; a copied line is not progress; a second, new mistake gets a full diagnosis and is fixed; a rule already taught gets a reminder first, then a full diagnosis if that fails; an incomplete attempt is finished, not rejected; stuck → hand-off, then the worked solution (only after the session, marked as not mastery; 409 before); a correct but unsimplified last line (`a10 = 3 + 9 × 4`) is not "finished"; AP fix → own solution | TC05, TC17–19 | 10 passed |
 | `test_interest.py` | **logic vs calculation errors**: four phrasings recognised (₹ / Rs, `5,000`, months, half-yearly); the right method written three ways (formula, year by year, with ₹ and commas) all check out; each logic error found and typed `method` (simple for compound, amount for interest even when unlabelled, half-yearly ignored, months as years); a slip matches no rule and is typed `calculation`; R not divided by 100 is a `rule` error; a logic error starts with "Your arithmetic may well be right…" and is taught from the situation table, not the sandbox; both students end as expected, the answer never leaks, the teacher note names the type | new examples | 16 passed |
+| `test_photo.py` | **bad handwriting**: two readings that disagree lower the confidence and keep the other reading (spacing is not a disagreement); a line only one reading saw is marked unsure; a failed second reading changes nothing; `2x = 3` (an 8 read as 3) is asked about before any diagnosis, without naming the fix, and retyping `2x = 8` makes the attempt check out; "no" re-asks, "yes" starts the diagnosis; typed lines are never questioned; photo positions, second readings and the retake reason reach the browser; the experiment result appears only after the probe is answered | new | 8 passed |
+| `test_word.py` | **word-problem setup**: three families recognised, a question with no whole-number answer is not; any correct equation accepted whatever the letter stands for (`x(x + 3) = 40`, `y(y − 3) = 40`, `l × b = 40`); perimeter-for-area found, typed as a logic error and explained by naming the area sentence without the answer; ages with years added to one person, and a kept negative root, found; a wrong answer tested against each sentence with the student's own numbers; both demo students reach a diagnosis without the answer leaking | new | 6 passed |
 | `test_stateless.py` | Vercel mode: memory wiped before **every** request, all 10 journeys still finish; no token → 404; a tampered token → 404; the token is unreadable without the secret | deployment | 13 passed |
 
 ### 6.2 Synthetic evaluation
@@ -363,6 +420,9 @@ optimistic by construction. They say nothing about real students or learning gai
 | A real (non-simulated) student: upload two photos, type every answer incl. an off-topic reply and a copied line (`scripts/ui_typed.py`) | real flow, my input | **Passed.** Reached mastery; no "simulated" badge |
 | Live Gemini transcription of a sample photo (`scripts/photo_check.py`) | real API, **synthetic image** | **Passed.** Question + 4/4 lines read exactly, confidence 0.98–0.99. The image uses a handwriting-style *font*, not real handwriting |
 | Live Gemini phrasing for both students, `DEMO_MODE=false` (`scripts/live_phrase_check.py`) | real API, simulated students | **Passed safety.** 13 LLM messages + 2 template fallbacks (free-tier rate limit hit); 0 leaks, 0 messages with ≠ 1 question. Wording was repetitive |
+| Both students for **interest and word problems** (and quadratics as a control) in Edge at 390 and 1440 px (`scripts/ui_domains.py`) | simulated | **Passed.** All reach the expected ending; the experiment result card appears in every confused run; no overflow, console or KaTeX errors. This run found a bug: the "picture the situation" message talked about money for a rectangle question. It now uses each topic's own example |
+| **Two readings** of a handwriting-font photo through `/api/analyze` (live Gemini) | real API, **synthetic image** | **Passed.** 4/4 lines read exactly, each with its position on the page. Gemini reported confidence 1.0, which the app treats as "typed, never question it", so photo lines are now capped at 0.99 |
+| The photo path in Edge: upload, crops beside each line, then the "did I read line 3 right?" question for an 8 written as a 3 (`scripts/ui_photo.py`) | real API, synthetic image | **Partly passed.** The photo was read exactly, the confirm screen showed 4/4 crops, and the tutor asked "Is line 3 exactly '2x = 3'?" before any diagnosis. Retyping the line in the browser could not be finished: Gemini returned "high demand" (503) and timeouts (504) for the rest of the session (the retype path is covered by `test_photo.py`). The first run found a real bug: on a clean page with little ink, the contrast stretch turned the paper black and Gemini asked for a retake ("dark"). The stretch now takes white from the paper. Since then, if one of the two readings fails, the other one is used |
 | A photo of real handwriting | real | **Not run yet** |
 | A real Class 10 student | real | **Not run** |
 
@@ -376,23 +436,34 @@ mission.
 
 - **Real handwriting is unmeasured.** Messy writing, fractions and crossed-out work will misread. The confirm
   step is the safety net, and it relies on the student noticing.
-- **Logic errors are only modelled for interest.** In any other word problem ("a train travels…") a wrong method
-  is not recognised, because those topics are not supported at all. Inside interest, the four method rules are
-  the only logic errors known; another wrong method falls to "no known pattern".
+- **Logic errors are modelled for interest and three word-problem families only** (rectangle area, consecutive
+  integers, ages). A train, a boat, a mixture or a two-digit-number problem is not recognised and falls back to the
+  linear checker. The families are found by regular expressions, so an unusual wording ("the breadth is 3 m less
+  than the length") is missed too.
+- **Word-problem equations with three or more letters are not checked**, and an equation that is *true* but not
+  enough to solve the problem (`x + 3 = 8`) is accepted as a correct line.
+- **The misread check catches one swapped character only.** Two misread characters in one line, or a misread
+  that turns a right line into a *different* right-looking wrong line, still reach the diagnosis. The student
+  confirming each line beside its photo crop is the main safety net.
+- **Photo quality warnings are rough.** Brightness and sharpness are measured on the whole page, so a sharp page
+  with one blurred corner passes, and very faint pencil can be called blurry. The student can always go on.
+- **Two readings double the Gemini calls**, so the free tier's rate limit is reached twice as fast. During testing
+  Gemini also timed out (504) for a few minutes; the app then says "please try again". `VISION_DOUBLE_READ=false`
+  turns the second reading off.
 - **Some logic errors give the same number as the right method.** For 1 year compounded annually, simple and
   compound interest are equal, so a student who used the wrong method cannot be caught on that question. The
   probe uses a different question to tell them apart, but the original attempt is graded as correct.
-- **Scope:** six narrow topics. No other word problems (where the error is in the *modelling*), no proofs or
+- **Scope:** seven narrow topics. Word problems only in the three families above, no proofs or
   trigonometric identities, no angles other than 0°, 30°, 45°, 60°, 90°. AP covers only the n-th term and the sum
   of n terms; coordinate geometry only distance, midpoint and section formula; quadratics need a real equation
-  in x (no "the product of two consecutive numbers is 182").
+  in x (the product of two consecutive numbers is handled by the word-problem topic, not by quadratics).
 - **Unlabelled values are judged generously.** In the new topics a line with no label (`= 25`) counts as right if
   it equals *any* checked quantity (e.g. d² as well as d). A wrong value that happens to equal another quantity
   would pass. Labels (`d =`, `a10 =`) remove the doubt.
 - **Topic recognition is by keywords and patterns.** An unusual wording ("the term after 17 in …") is not
   recognised and falls back to the linear checker, which then cannot read the lines. The student sees "I could
   not read line 1" rather than a wrong grade.
-- **29 wrong rules, one per line.** A line with two combined mistakes, or a rule not in the library, falls to
+- **34 wrong rules, one per line.** A line with two combined mistakes, or a rule not in the library, falls to
   "no known pattern"; the tutor then asks about the step itself.
 - **The vision model's notation varies.** The trig photo above came back with "deg", "x" for times and LaTeX. The
   readers now accept these, but other notations will appear with real photos.
@@ -416,15 +487,17 @@ mission.
 ## 8. What I would do next
 
 1. Collect real Class 10 working and **mine the wrong-rule library from it**, instead of from textbooks.
-2. **Logic errors in more word problems** (speed–distance–time, profit and loss, mixtures): read the question into
-   a small situation model, so "used the wrong method" can be found outside interest. Ask "what does the question
-   want?" as the first line whenever a student's answer is a different quantity.
-3. Measure transcription on 50 real photos, line by line.
-4. A small study: does verified transfer today predict success a week later?
-5. A teacher view that groups students by the rule they hold, and by kind of mistake (a class full of logic
+2. **More word-problem families** (speed–distance–time, boats and streams, two-digit numbers, AP savings
+   problems), and a Gemini reader for unusual wordings that only proposes a family and its numbers: two
+   independent readings must agree, and every number must appear in the question, before SymPy takes over.
+3. **Measure the misread check on real photos**: how often does it ask, and how often was the line really
+   misread? Then tune the confidence threshold from that, not from a guess.
+4. Measure transcription on 50 real photos, line by line.
+5. A small study: does verified transfer today predict success a week later?
+6. A teacher view that groups students by the rule they hold, and by kind of mistake (a class full of logic
    errors needs a different lesson from a class full of slips).
-6. Hindi and other regional languages (the tutor character already carries no English text).
-7. Track confidence over sessions (confident-but-wrong is the most useful flag a teacher can get).
+7. Hindi and other regional languages (the tutor character already carries no English text).
+8. Track confidence over sessions (confident-but-wrong is the most useful flag a teacher can get).
 
 ## 9. Setup and run
 
@@ -438,7 +511,7 @@ python -m venv .venv
 $env:PYTHONUTF8 = '1'                  # precaution: read source files as UTF-8 on Windows
 pip install -r requirements.txt
 Copy-Item ..\.env.example .env        # GEMINI_API_KEY + GEMINI_MODEL are needed only for photo upload
-python -m pytest -q                   # 306 passed
+python -m pytest -q                   # 322 passed
 python eval_synthetic.py
 uvicorn main:app --port 8000
 
@@ -498,6 +571,9 @@ listed below, each kept small:
 | Four new topics in `backend/domains/`; `policy.py` hands non-linear sessions to `domains/engine.py` | The user asked for more of Class 10 maths. The linear path and its 140 tests are unchanged |
 | New phase `repair` (`backend/tutor/repair.py`), new move type `repair`, new endpoint `POST /api/solution` (only after the session ends) and new summary fields (`original_steps`, `corrected_solution`, `partial_solution`, `errors`, …) | The student asked to finish the problem they came with, not only to fix one line |
 | New topic `backend/domains/interest.py`; `error_type` on each rule and hypothesis; a "finished, but answers a different quantity" check in `domains/engine.py` | To tell logic errors from calculation errors, as asked |
+| Two Gemini readings merged (`VISION_DOUBLE_READ`), `box` and `alt` on each step, `retake_reason` on the start response; new phase `reread` and move type `misread` (`backend/tutor/misread.py`) | Bad handwriting (Section 3.5) |
+| New topic `backend/domains/word.py`, with optional hooks `show_check` and `diagnosis_lead` used by `domains/engine.py` | Word problems: checking the setup (Section 3.4) |
+| `last_experiment` on each update and an `experiment` field in the reducer; new `ExperimentCard`, `LabVisuals`, `PhotoCrop` and `lib/photo.ts` | The Lab as an experiment bench (Section 3.6); the experiment is only sent after the probe is answered |
 | `lucide-react` icons; new `TutorAvatar.tsx` and `MathBackdrop.tsx` | A livelier tutor, at a few KB (Section 3.3) |
 | `backend/api/` renamed to `backend/web/` | On Vercel the root `api/` folder holds the serverless function; the same package name would clash |
 | `store.py` encrypted-token mode, `api.ts` sends the token back, a header middleware in `main.py` | Serverless hosting keeps no memory between requests |

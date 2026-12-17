@@ -35,7 +35,7 @@ const COMPARE = {
 };
 
 const STATS = [
-  { n: '6', label: 'maths topics' }, { n: '29', label: 'known wrong rules' },
+  { n: '7', label: 'maths topics' }, { n: '34', label: 'known wrong rules' },
   { n: '4', label: 'ways to teach' }, { n: '0', label: 'answers given away' },
 ];
 
@@ -183,7 +183,7 @@ export default function HomeView({ onUpload, onType, onStart, loading }: Props) 
       <section id="topics" aria-labelledby="topics-heading" className="scroll-mt-28">
         <Reveal className="text-center">
           <p className={eyebrow}>Topics</p>
-          <h2 id="topics-heading" className="mt-3 text-3xl font-bold tracking-tight text-slate-900">Six topics, <span className={gradientText}>every step checked</span></h2>
+          <h2 id="topics-heading" className="mt-3 text-3xl font-bold tracking-tight text-slate-900">Seven topics, <span className={gradientText}>every step checked</span></h2>
         </Reveal>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {TOPICS.map((t, i) => (

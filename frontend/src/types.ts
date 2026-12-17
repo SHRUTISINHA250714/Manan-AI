@@ -4,19 +4,29 @@
 export type StepStatus =
   | 'correct' | 'first_error' | 'consequential' | 'later_error' | 'uncertain' | 'unsupported';
 export type Phase =
-  | 'confirm' | 'diagnose' | 'teach' | 'repair' | 'transfer' | 'teachback' | 'mastered' | 'handoff';
+  | 'confirm' | 'reread' | 'diagnose' | 'teach' | 'repair' | 'transfer' | 'teachback' | 'mastered' | 'handoff';
 export type HypState = 'open' | 'leaning' | 'supported' | 'weakened' | 'ruled_out';
 export type MoveType =
   | 'probe' | 'locate' | 'counterexample' | 'representation' | 'prerequisite'
-  | 'faded_example' | 'repair' | 'transfer' | 'teachback' | 'handoff';
+  | 'faded_example' | 'repair' | 'misread' | 'transfer' | 'teachback' | 'handoff';
 export type Persona = 'quick' | 'confused';
-export type Topic = 'linear' | 'quadratic' | 'ap' | 'coord' | 'trig' | 'interest';
+export type Topic = 'linear' | 'quadratic' | 'ap' | 'coord' | 'trig' | 'interest' | 'word';
 /** calculation: right method, a number went wrong. rule: a misremembered rule or formula.
  *  method: a LOGIC error, right numbers for a method that does not fit the situation. */
 export type ErrorType = 'calculation' | 'rule' | 'method' | 'basics' | '';
 export interface TopicInfo { id: Topic; title: string; question: string; sample: string[] }
 
-export interface Step { idx: number; text: string; latex: string; confidence: number; status: StepStatus }
+/** box: where the line is in the attempt photo, [ymin, xmin, ymax, xmax] in 0..1000. alt: a second reading that differs. */
+export interface Step {
+  idx: number; text: string; latex: string; confidence: number; status: StepStatus;
+  box?: number[] | null; alt?: string;
+}
+
+/** A probe the student has ALREADY answered: what each explanation predicted, and which one matched. */
+export interface Experiment {
+  n: number; ask: string; reply: string;
+  results: { id: string; label: string; predicted: string; match: boolean }[];
+}
 
 export interface Hypothesis {
   id: string; label: string; source: 'bug_match' | 'baseline';
@@ -38,13 +48,14 @@ export interface Update {
   ledger: Hypothesis[]; ledger_note: string; move: Move | null; message: string;
   struggle: number; rung: number; question_mismatch: boolean;
   transfer_result: TransferResult | null;
+  last_experiment?: Experiment | null;
 }
 /** The PDF's TurnResponse is the subset of Update that /turn always fills. */
 export type TurnResponse = Update;
 
 export interface StartResponse {
   session_id: string; question: string; steps: Step[];
-  needs_retake: boolean; phase: Phase; simulated: boolean; domain: string;
+  needs_retake: boolean; retake_reason?: string; phase: Phase; simulated: boolean; domain: string;
 }
 
 export interface DemoStepResponse { student_reply: string; simulated: true; update: Update }

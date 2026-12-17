@@ -43,6 +43,14 @@ DEMOS: dict[str, dict] = {
         'confused': ['SI = 8000 × 10 × 2 / 100 = 1600', 'CI = 1600'],
         'bug': 'ci_used_si',
     },
+    'word': {
+        'question': 'The length of a rectangle is 3 m more than its breadth. Its area is 40 m². Find its length and breadth.',
+        'quick': ['Let breadth = x, length = x + 3', 'x(x + 3) = 40', 'x^2 + 3x - 40 = 0', '(x + 8)(x - 5) = 0',
+                  'x = 5', 'breadth = 5, length = 5 + 3 = 7'],
+        'confused': ['Let breadth = x, length = x + 3', '2(x + x + 3) = 40', '4x + 6 = 40', 'x = 8.5',
+                     'breadth = 8.5, length = 11.5'],
+        'bug': 'rect_perimeter_for_area',
+    },
 }
 
 

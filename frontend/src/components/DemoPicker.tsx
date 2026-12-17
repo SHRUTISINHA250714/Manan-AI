@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Equal, Grid3x3, IndianRupee, ListOrdered, Superscript, Triangle, Turtle, Zap, type LucideIcon } from 'lucide-react';
+import { Equal, Grid3x3, IndianRupee, BookOpenText, ListOrdered, Superscript, Triangle, Turtle, Zap, type LucideIcon } from 'lucide-react';
 import type { Persona, Topic } from '../types';
 import { focusRing } from '../ui';
 import Maths from './Maths';
@@ -18,6 +18,7 @@ export const TOPICS: { id: Topic; label: string; title: string; question: string
   { id: 'coord', label: 'Coordinates', title: 'Coordinate geometry', question: 'Find the distance between (2, 3) and (5, 7)', Icon: Grid3x3 },
   { id: 'trig', label: 'Trigonometry', title: 'Trigonometric values', question: '2 sin 30 + tan 60 cos 30', Icon: Triangle },
   { id: 'interest', label: 'Interest (logic errors)', title: 'Simple & compound interest', question: 'Find the compound interest on ₹8000 for 2 years at 10% p.a.', Icon: IndianRupee },
+  { id: 'word', label: 'Word problems (setup)', title: 'Word problems: forming the equation', question: 'A rectangle\'s length is 3 m more than its breadth; its area is 40 m². Find both.', Icon: BookOpenText },
 ];
 
 const OPTIONS: { persona: Persona; title: string; body: string; Icon: LucideIcon; tone: string }[] = [

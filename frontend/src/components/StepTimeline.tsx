@@ -30,13 +30,21 @@ export default function StepTimeline({ steps, firstError, selected, onSelect }: 
         <h2 className={`${sectionLabel} flex items-center gap-1.5`}><ListChecks aria-hidden="true" className="h-4 w-4 text-indigo-500" />Your steps</h2>
         {firstError !== null && <span className="text-xs text-slate-500">Tap a step to replay it</span>}
       </div>
-      <ol className="stagger relative space-y-2.5 before:absolute before:bottom-4 before:left-[0.6rem] before:top-4 before:w-0.5 before:rounded-full before:bg-gradient-to-b before:from-indigo-200 before:to-violet-200">
+      {/* A pipeline: reasoning flows down from line to line and stops at a valve on the first line that changes the solution. */}
+      <ol className="stagger relative space-y-2.5">
         {steps.map((s, i) => {
           const st = STEP_STATUS[s.status];
           const open = selected === i;
           return (
             <li key={s.idx} className="relative pl-6">
-              <span aria-hidden="true" className={`absolute left-0 top-4 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white text-[10px] font-bold text-white shadow ${
+              {i < steps.length - 1 && (
+                <span aria-hidden="true" className={`absolute -bottom-2.5 left-[0.55rem] top-6 w-[3px] rounded-full ${
+                  firstError === null || i < firstError ? 'pipe-flow' : 'bg-slate-200'}`} />
+              )}
+              {i === firstError && (
+                <span aria-hidden="true" className="valve absolute -left-[0.2rem] top-[0.65rem] z-0 h-7 w-7 rounded-full border-2 border-amber-400/70" />
+              )}
+              <span aria-hidden="true" className={`absolute left-0 top-4 z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white text-[10px] font-bold text-white shadow ${
                 s.status === 'correct' ? 'bg-emerald-500' : s.status === 'first_error' ? 'bg-amber-500 ping-ring' : s.status === 'later_error' ? 'bg-orange-500'
                   : s.status === 'unsupported' ? 'bg-violet-500' : 'bg-slate-400'}`}>{st.icon}</span>
               <button

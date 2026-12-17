@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Hypothesis } from '../types';
+import { Beaker } from './LabVisuals';
 import { ERROR_TYPE, HYP_STATE, struggleWord } from '../status';
 import { Scale } from 'lucide-react';
 import { sectionLabel } from '../ui';
@@ -53,6 +54,7 @@ export default function EvidenceLedger({ ledger, ledgerNote, struggle }: Props) 
               <li key={h.id} className={`rounded-2xl border bg-white p-3.5 shadow-sm transition-all duration-300 hover:shadow-md ${
                 h.state === 'supported' ? 'border-emerald-200 ring-1 ring-emerald-100' : h.state === 'leaning' ? 'border-blue-200' : 'border-slate-200'}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
+                  <Beaker state={h.state} pulse={h.supports.length * 31 + h.weakens.length} />
                   <p className="min-w-0 flex-1 text-sm font-semibold text-slate-900">{h.label}</p>
                   <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold transition-colors duration-300 ${s.chip}`}>{s.label}</span>
                 </div>

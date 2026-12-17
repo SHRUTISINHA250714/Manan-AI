@@ -5,11 +5,13 @@ import Maths from './Maths';
 import { Plus, Trash2 } from 'lucide-react';
 import Spinner from './Spinner';
 import TutorAvatar from './TutorAvatar';
+import PhotoCrop from './PhotoCrop';
 
 interface Props {
   question: string;
   steps: Step[];
   questionMismatch: boolean;
+  photo?: string | null;           // the processed attempt photo, to show each line next to what was read
   serverMessage?: string;          // the server's reply when it kept the session in 'confirm'
   loading: boolean;
   onConfirm: (lines: string[], question: string) => void;
@@ -29,10 +31,11 @@ export function cleanQuestion(q: string): string {
   return /[A-Za-z]{3,}/.test(rest.replace(/\b(sqrt|sin|cos|tan)\b/g, '')) ? q.trim() : rest;
 }
 
-export default function TranscriptConfirm({ question, steps, questionMismatch, serverMessage, loading, onConfirm, onBack }: Props) {
+export default function TranscriptConfirm({ question, steps, questionMismatch, photo, serverMessage, loading, onConfirm, onBack }: Props) {
   const [q, setQ] = useState(cleanQuestion(question));
   const [rows, setRows] = useState<Row[]>([]);
   const [askBack, setAskBack] = useState(false);
+  const [showPhoto, setShowPhoto] = useState(false);
 
   const stepsKey = steps.map((s) => s.text).join('\n');
   useEffect(() => {
@@ -77,6 +80,8 @@ export default function TranscriptConfirm({ question, steps, questionMismatch, s
             const unchanged = r.orig !== null && r.text === r.orig.text;
             const low = unchanged && r.orig!.confidence < 0.8;
             const mismatchHere = questionMismatch && i === 0;
+            const box = r.orig?.box;
+            const alt = unchanged ? r.orig!.alt : '';
             return (
               <li key={r.key} className={`fade-in rounded-2xl border p-3 transition-all duration-200 hover:shadow-sm ${
                 low || mismatchHere ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white hover:border-indigo-200'}`}>
@@ -110,10 +115,32 @@ export default function TranscriptConfirm({ question, steps, questionMismatch, s
                   </span>
                   {mismatchHere && <span className="text-xs font-medium text-amber-900">Does this match the question?</span>}
                 </div>
+                {photo && box && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 pl-9 text-xs text-slate-500">
+                    <span>Your page:</span>
+                    <PhotoCrop url={photo} box={box} label={`Your handwriting for line ${i + 1}`} />
+                  </div>
+                )}
+                {alt && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 pl-9 text-xs text-amber-900" data-role="alt-reading">
+                    <span>I also read it as <span className="font-mono text-sm text-slate-900">{alt}</span></span>
+                    <button type="button" className={btnSmall} disabled={loading} onClick={() => edit(r.key, alt)}>Use this</button>
+                  </div>
+                )}
               </li>
             );
           })}
         </ol>
+        {photo && (
+          <div className="mt-3">
+            <button type="button" className={btnSmall} aria-expanded={showPhoto} onClick={() => setShowPhoto(!showPhoto)}>
+              {showPhoto ? 'Hide my photo' : 'Show my whole photo'}
+            </button>
+            <div className="expand-panel" data-open={showPhoto}>
+              <div>{showPhoto && <img src={photo} alt="Your working, as sent for reading" className="mt-2 max-h-96 w-full rounded-xl border border-slate-200 object-contain" />}</div>
+            </div>
+          </div>
+        )}
         <button type="button" className={`${btnSmall} mt-3`} onClick={add} disabled={loading || rows.length >= 20}>
           <Plus aria-hidden="true" className="h-3.5 w-3.5" /> Add line
         </button>

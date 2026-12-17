@@ -138,12 +138,17 @@ def template(move: Move, s: Session) -> str:
         return (f'{_tone(s)}Your line looks like it uses the rule {p["claim_display"]}. With {v}, the left side gives '
                 f'{r["left"]} but the rule gives {r["right"]}, so the rule cannot be right. You can test other numbers '
                 f'in the sandbox. Now: {p["ask"]} What do you get?')
+    if t == 'misread':
+        return (f'Before I check line {p["line"] + 1}: I am not sure I read your handwriting right. '
+                f'Is line {p["line"] + 1} exactly "{p["text"]}"? Reply yes, or type the line as you wrote it.')
     if t == 'representation':
         if p['attempt'] > 1:
             return f'{_tone(s)}Try a fresh one with the views in mind. {p["ask"]} What do you get?'
         if p.get('situation'):
-            return (f'{_tone(s)}Before any formula, picture the situation. The table follows the money year by '
-                    f'year; look at what the interest is worked out on each time. {p["ask"]} What do you get?')
+            ex = str(p.get('views', {}).get('example') or '').rstrip('.')
+            what = (f'The table follows a small example ({ex[0].lower() + ex[1:]}); look at what each column means.'
+                    if ex else 'Look at what each column of the table means.')
+            return f'{_tone(s)}Before any formula, picture the situation. {what} {p["ask"]} What do you get?'
         shows = ('the symbols, a number table and blocks all show' if p.get('views', {}).get('blocks')
                  else 'the symbols and a number table both show')
         return f'{_tone(s)}Let us look at it another way: {shows} the same thing. {p["ask"]} What do you get?'

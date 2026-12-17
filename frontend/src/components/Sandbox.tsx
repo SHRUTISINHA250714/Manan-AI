@@ -4,6 +4,7 @@ import type { SandboxResponse } from '../types';
 import { btnSmall, textInput } from '../ui';
 import Maths from './Maths';
 import Spinner from './Spinner';
+import { Balance } from './LabVisuals';
 
 interface Props {
   sessionId: string;
@@ -61,6 +62,7 @@ export default function Sandbox({ sessionId, claim, claimDisplay, values, initia
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       {result && (
         <div className="fade-in mt-3" aria-live="polite">
+          <Balance left={result.left} right={result.right} />
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="rounded-lg border border-slate-200 bg-white p-2.5">
               <p className="text-xs font-semibold text-slate-500">Left side</p>

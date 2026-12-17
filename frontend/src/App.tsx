@@ -24,6 +24,7 @@ import type { Persona, Topic } from './types';
 type StartView = 'home' | 'upload' | 'type';
 
 const LAB_STAGE: Record<string, string> = {
+  reread: 'Checking what I read',
   diagnose: 'Finding the pattern', teach: 'Working on it', repair: 'Finishing your solution', transfer: 'New problem', teachback: 'Explain it',
 };
 
@@ -39,6 +40,7 @@ export default function App() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [view, setView] = useState<StartView>('home');
   const [toast, setToast] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);      // the processed attempt photo, kept in memory only
   const id = state.sessionId ?? '';
 
   // Every API call goes through run(): loading on, errors into the banner, Retry re-runs the same call.
@@ -51,8 +53,8 @@ export default function App() {
     run(async () => dispatch({ type: 'START_DEMO', persona, data: await api.startDemo(persona, topic) }));
   const onTyped = (question: string, steps: string[]) =>
     run(async () => dispatch({ type: 'ANALYZED', data: await api.startTyped(question, steps) }));
-  const onAnalyze = (q: File, a: File) =>
-    run(async () => dispatch({ type: 'ANALYZED', data: await api.analyze(q, a) }));
+  const onAnalyze = (q: File, a: File, attemptUrl: string | null) =>
+    run(async () => { setPhoto(attemptUrl); dispatch({ type: 'ANALYZED', data: await api.analyze(q, a) }); });
   const onConfirm = (lines: string[], q: string) =>
     run(async () => {
       const u = await api.confirm(id, lines, q || undefined);
@@ -73,7 +75,7 @@ export default function App() {
       dispatch({ type: 'STUDENT_SAID', text: d.student_reply, simulated: true });
       dispatch({ type: 'TURN', data: d.update });
     });
-  const onRestart = () => { dispatch({ type: 'RESET' }); setView('home'); };
+  const onRestart = () => { dispatch({ type: 'RESET' }); setView('home'); setPhoto(null); };
 
   // The session has ended: load the summary.
   useEffect(() => {
@@ -108,14 +110,14 @@ export default function App() {
     content = (
       <>
         <PageHeader icon={Camera} step="Step 2 of 5" title="Upload your working" subtitle="Two photos: the question, and your attempt." width="max-w-5xl" />
-        <UploadPanel onAnalyze={onAnalyze} needsRetake={state.needsRetake} loading={state.loading} onBack={() => setView('home')} />
+        <UploadPanel onAnalyze={onAnalyze} needsRetake={state.needsRetake} retakeReason={state.retakeReason} loading={state.loading} onBack={() => setView('home')} />
       </>
     );
   } else if (state.screen === 'confirm') {
     content = (
       <>
         <PageHeader icon={ClipboardCheck} step="Step 3 of 5" title="Check what I read" subtitle="Fix anything I misread. Nothing is graded until you confirm." width="max-w-3xl" />
-        <TranscriptConfirm question={state.question} steps={state.steps} questionMismatch={state.questionMismatch}
+        <TranscriptConfirm question={state.question} steps={state.steps} questionMismatch={state.questionMismatch} photo={state.demoPersona ? null : photo}
           serverMessage={state.chat.length ? lastTutor?.text : undefined} loading={state.loading}
           onConfirm={onConfirm} onBack={onRestart} />
         {demo && <div className="mx-auto mt-4 w-full max-w-3xl">{demo}</div>}
@@ -123,7 +125,7 @@ export default function App() {
     );
   } else if (inLab) {
     content = (
-      <div className="mx-auto flex w-full max-w-6xl flex-col lg:min-h-0 lg:flex-1">
+      <div className="lab-grid mx-auto flex w-full max-w-6xl flex-col lg:min-h-0 lg:flex-1">
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/30">
             <FlaskConical className="h-5 w-5" />
@@ -140,7 +142,7 @@ export default function App() {
             steps={<StepTimeline steps={state.steps} firstError={state.firstError} selected={state.selectedStep}
               onSelect={(idx) => dispatch({ type: 'SELECT_STEP', idx })} />}
             tutor={<TutorChat chat={state.chat} move={state.move} phase={state.phase} loading={state.loading} sessionId={id}
-              steps={state.steps} rung={state.rung} transferResult={state.transferResult} onSend={onSend}
+              steps={state.steps} rung={state.rung} photo={photo} experiment={state.experiment} transferResult={state.transferResult} onSend={onSend}
               onSubmitTransfer={onSubmitTransfer} onSandboxResult={(r) => dispatch({ type: 'SANDBOX_RESULT', data: r })}
               demo={demo} />}
             evidence={<EvidenceLedger ledger={state.ledger} ledgerNote={state.ledgerNote} struggle={state.struggle} />}

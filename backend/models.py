@@ -11,11 +11,11 @@ from pydantic import BaseModel, Field
 
 StepStatus = Literal['correct', 'first_error', 'consequential', 'later_error',
                      'uncertain', 'unsupported']
-Phase = Literal['confirm', 'diagnose', 'teach', 'repair', 'transfer', 'teachback',
+Phase = Literal['confirm', 'diagnose', 'teach', 'repair', 'reread', 'transfer', 'teachback',
                 'mastered', 'handoff']
 HypState = Literal['open', 'leaning', 'supported', 'weakened', 'ruled_out']
 MoveType = Literal['probe', 'locate', 'counterexample', 'representation',
-                   'prerequisite', 'faded_example', 'repair', 'transfer', 'teachback',
+                   'prerequisite', 'faded_example', 'repair', 'misread', 'transfer', 'teachback',
                    'handoff']
 Rung = Literal['counterexample', 'representation', 'prerequisite', 'faded_example']
 LADDER: list[str] = ['counterexample', 'representation', 'prerequisite', 'faded_example']
@@ -27,6 +27,8 @@ class Step(BaseModel):
     latex: str = ''
     confidence: float = 1.0        # from the vision model; 1.0 for typed/cached input
     status: StepStatus = 'uncertain'
+    box: Optional[list[int]] = None  # where the line is in the attempt photo [ymin, xmin, ymax, xmax], 0..1000
+    alt: str = ''                  # a second reading of the photo that differs from `text`
 
 
 class Hypothesis(BaseModel):
@@ -92,6 +94,10 @@ class Session(BaseModel):
     confidence: list[dict] = []
     log: list[dict] = []
     pending_move: Optional[Move] = None
+    misread_checked: bool = False      # the 'did I read line N right?' question has been asked
+    misread_ok: bool = False
+    experiments: int = 0
+    last_experiment: Optional[dict] = None
     pending_preds: dict[str, str] = {}  # server only: hypothesis id -> predicted value (str)
     twin: Optional[dict] = None        # server only: {'text', 'solution'}
     correct_step: str = ''             # server only, used by the leak guard
@@ -115,7 +121,7 @@ SERVER_ONLY_FIELDS = {'correct_step', 'correct_final', 'twin', 'pending_preds', 
 # ---------- request bodies ----------
 class DemoStartReq(BaseModel):
     persona: Literal['quick', 'confused']
-    topic: Literal['linear', 'quadratic', 'ap', 'coord', 'trig', 'interest'] = 'linear'
+    topic: Literal['linear', 'quadratic', 'ap', 'coord', 'trig', 'interest', 'word'] = 'linear'
 
 
 class TypedStartReq(BaseModel):
@@ -174,6 +180,7 @@ class Update(BaseModel):
     rung: int
     question_mismatch: bool = False
     transfer_result: Optional[TransferResult] = None
+    last_experiment: Optional[dict] = None   # the probe just answered: what each explanation predicted
 
 
 class StartResponse(BaseModel):
@@ -181,6 +188,7 @@ class StartResponse(BaseModel):
     question: str
     steps: list[Step]
     needs_retake: bool = False
+    retake_reason: str = ''
     phase: Phase = 'confirm'
     simulated: bool = False
     domain: str = 'linear'

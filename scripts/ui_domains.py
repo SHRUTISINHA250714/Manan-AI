@@ -10,7 +10,11 @@ URL = os.environ.get('MANAN_URL', 'http://localhost:5173/')
 SHOTS = pathlib.Path(__file__).parent / 'shots'
 SHOTS.mkdir(exist_ok=True)
 WIDTHS = [int(w) for w in sys.argv[1:]] or [390, 1440]
-TOPICS = [('quadratic', 'Quadratics'), ('ap', 'AP'), ('coord', 'Coordinates'), ('trig', 'Trigonometry')]
+TOPICS = [('quadratic', 'Quadratics'), ('ap', 'AP'), ('coord', 'Coordinates'), ('trig', 'Trigonometry'),
+          ('interest', 'Interest (logic errors)'), ('word', 'Word problems (setup)')]
+if os.environ.get('ONLY'):
+    TOPICS = [t for t in TOPICS if t[0] in os.environ['ONLY'].split(',')]
+experiments: list[str] = []
 problems: list[str] = []
 
 
@@ -46,6 +50,9 @@ def demo(page, w, topic, label, persona):
         if turn == 3:
             page.screenshot(path=SHOTS / f'd-{w}-{topic}-{persona}-2-lab.png', full_page=w >= 768)
         turns = turn
+        if page.locator('[data-role=experiment]').count() and f'{topic} {persona}' not in experiments:
+            experiments.append(f'{topic} {persona}')
+            page.screenshot(path=SHOTS / f'd-{w}-{topic}-{persona}-exp.png', full_page=w >= 768)
         if page.get_by_text('Your learning summary').count():
             break
     page.wait_for_selector('text=Your learning summary')
@@ -90,4 +97,5 @@ with sync_playwright() as p:
         ctx.close()
     browser.close()
 
+print('experiment cards seen:', experiments)
 print('\n'.join(problems) if problems else 'NO PROBLEMS')

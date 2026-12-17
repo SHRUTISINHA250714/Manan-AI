@@ -105,8 +105,10 @@ def verify_lines(dom: Domain, texts: list[str], p: Problem) -> DomainVerify:
             statuses.append('first_error')
             wrong_vals.append(c.value)
         else:
-            statuses.append('consequential' if any(same_value(c.value, w, True) for w in wrong_vals)
-                            else 'later_error')
+            carried = any(same_value(c.value, w, True) for w in wrong_vals) or (
+                isinstance(c.value, frozenset) and any(same_value(x, w, True) for x in c.value for w in wrong_vals
+                                                       if not isinstance(w, (frozenset, tuple))))
+            statuses.append('consequential' if carried else 'later_error')
             wrong_vals.append(c.value)
     ans = dom.answer(p)
     last_i = next((i for i in range(len(checks) - 1, -1, -1) if checks[i].status in ('ok', 'wrong')), None)
@@ -201,9 +203,10 @@ def grade_drill(answer: str, text: str) -> str:
 def confirm(s: Session, texts: list[str]) -> Update:
     P = _policy()
     dom, p = _dom(s)
-    old = {st.text: st.confidence for st in s.steps}
+    old = {st.text: st for st in s.steps}
     res = verify_lines(dom, texts, p)
-    s.steps = [Step(idx=i, text=t, latex='', confidence=old.get(t, 1.0), status=res.statuses[i])
+    s.steps = [Step(idx=i, text=t, latex='', confidence=old[t].confidence if t in old else 1.0,
+                    box=old[t].box if t in old else None, alt=old[t].alt if t in old else '', status=res.statuses[i])
                for i, t in enumerate(texts)]
     unreadable = [i + 1 for i, st in enumerate(res.statuses) if st == 'uncertain']
     if unreadable and (res.first_error is None or min(unreadable) < res.first_error + 1):
@@ -220,6 +223,9 @@ def confirm(s: Session, texts: list[str]) -> Update:
         from tutor import repair
         return P.update(s, repair.start(s, texts, prefix='Every line so far checks out, but the solution is not '
                                                          'finished yet.'))
+    from tutor import misread
+    if misread.should_ask(s, texts, res.first_error):
+        return P.update(s, misread.ask(s, texts, res.first_error))
     return P.update(s, diagnose_at(s, res.checks[res.first_error], res.first_error))
 
 
@@ -228,7 +234,7 @@ def diagnose_at(s: Session, chk: 'LineCheck', fe: int) -> str:
     dom, p = _dom(s)
     s.first_error = fe
     bug_ids = line_rules(dom, chk, p)
-    shown = show(chk.value)
+    shown = dom.show_check(chk) if hasattr(dom, 'show_check') else show(chk.value)
     s.hypotheses = [Hypothesis(id=b, label=dom.rules[b].label, source='bug_match',
                                supports=[f'Line {fe + 1} gives {shown}, which is exactly what this rule predicts'])
                     for b in bug_ids]
@@ -243,6 +249,9 @@ def diagnose_at(s: Session, chk: 'LineCheck', fe: int) -> str:
     if s.target_bug and dom.rules[s.target_bug].error_type == 'method':
         lead = (f'Your arithmetic in line {fe + 1} may well be right. The question is whether the method fits '
                 f'this situation.')
+    hook = getattr(dom, 'diagnosis_lead', None)          # word problems: name the sentence the line came from
+    if hook:
+        lead = hook(chk, p, fe) or lead
     return next_probe_or_locate(s, lead)
 
 
@@ -405,6 +414,8 @@ def handle_turn(s: Session, text: str, confidence: Optional[int] = None) -> Upda
         if v is not None:
             preds = {k: dom.read_answer(val, inst) for k, val in s.pending_preds.items()}
             apply_evidence(s, dom, inst, {k: x for k, x in preds.items() if x is not None}, v)
+            P.record_experiment(s, mv.payload.get('ask', ''), text, dict(s.pending_preds),
+                                {k: x is not None and same_value(x, v, True) for k, x in preds.items()})
         s.pending_preds = {}
         s.phase = 'teach'
         return P.update(s, after_probe(s))
