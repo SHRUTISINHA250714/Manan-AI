@@ -10,7 +10,7 @@ step checked. When nothing works, it says so plainly and writes a note for a tea
 It covers five Class 10 (NCERT) topics: **linear equations, quadratic equations, arithmetic progressions,
 coordinate geometry and trigonometric values**.
 
-**Live app:** _added after deployment (see Section 9.1)_
+**Live app:** https://manan-ai-eight.vercel.app (frontend and API on Vercel; the demo students need no photo)
 
 ---
 
@@ -195,7 +195,7 @@ attempt per topic, each with a mistake. This path is a real student, not simulat
 | RQ3 | Does the probe actually discriminate? | `test_probes.py`: every probe template separates its rule from a slip | 20/20 tests |
 | RQ4 | Does the ladder escalate and stop correctly? | `test_policy.py`: rungs never repeated, fresh items, idk counted, unreadable not counted | 11/11 tests |
 | RQ5 | Is mastery strict? | `test_transfer.py`: right answer + wrong step ≠ mastery; bare answer ≠ mastery | 8/8 tests |
-| RQ6 | Does the loop carry over to other topics? | `test_domains.py`: new examples for every topic and every one of the 15 new rules; every rule has a probe that tells it apart from a slip | 122/122 tests |
+| RQ6 | Does the loop carry over to other topics? | `test_domains.py`: new examples for every topic and every one of the 15 new rules; every rule has a probe that tells it apart from a slip | 125/125 tests |
 
 ## 6. Test cases and actual results
 
@@ -205,7 +205,7 @@ attempt per topic, each with a mistake. This path is a real student, not simulat
 $ python -m pytest -q
 ........................................................................ [ 51%]
 ....................................................................     [100%]
-275 passed in 17.8s
+278 passed in 21.6s
 ```
 
 | File | What it checks | Brief cases | Result |
@@ -219,7 +219,7 @@ $ python -m pytest -q
 | `test_guard.py` | `x = 4` blocked before transfer; twin answer guarded; no false positive on `x = 40` | leak rule | 5 passed |
 | `test_transfer.py` | twin differs from original; right answer from wrong step ≠ mastery | TC24–26 | 8 passed |
 | `test_api.py` | full API flow; no hidden field in any response; 404/409/413/415/503; LLM failure and a leaking LLM both fall back to templates | TC29, 30 | 12 passed |
-| `test_domains.py` | **new examples, new topics**: functions off by default; unsafe input still rejected; topic recognition (12 phrasings, 6 that must *not* match); 40 line checks incl. every equivalent quadratic form, labelled AP chains, x / y midpoint lines, trig fact lines, decimals; every one of the 15 new rules detected from a typical wrong line; an unknown slip matches no rule; every rule probe-able; every sandbox claim a real counterexample; both students in all four topics; no answer in any message before mastery; typed start; strict transfer | TC09 (formula application), TC11–19, 24–26 per topic | 122 passed |
+| `test_domains.py` | **new examples, new topics**: functions off by default; unsafe input still rejected; topic recognition (12 phrasings, 6 that must *not* match); 40 line checks incl. every equivalent quadratic form, labelled AP chains, x / y midpoint lines, trig fact lines, decimals; every one of the 15 new rules detected from a typical wrong line; an unknown slip matches no rule; every rule probe-able; every sandbox claim a real counterexample; both students in all four topics; no answer in any message before mastery; typed start; strict transfer | TC09 (formula application), TC11–19, 24–26 per topic | 125 passed |
 | `test_stateless.py` | Vercel mode: memory wiped before **every** request, all 10 journeys still finish; no token → 404; a tampered token → 404; the token is unreadable without the secret | deployment | 13 passed |
 
 ### 6.2 Synthetic evaluation
@@ -243,6 +243,9 @@ optimistic by construction. They say nothing about real students or learning gai
 | Both demo students clicked through in Edge at 360, 390, 768, 1024 and 1440 px (`scripts/ui_check.py`) | simulated | **Passed.** No horizontal scroll, no console errors |
 | Both students in each **new topic** (8 journeys) plus the typed path, in Edge at 390, 1024 and 1440 px (`scripts/ui_domains.py`) | simulated + typed | **Passed.** All reach the expected ending; no overflow, no console or KaTeX errors |
 | All UI checks again with the backend in **encrypted-token mode** (`SESSION_SECRET` set), as on Vercel | simulated + real flow | **Passed** |
+| **Production** (https://manan-ai-eight.vercel.app): all 10 simulated journeys over real HTTP (`scripts/prod_check.py`) | simulated | **Passed.** Every journey ends as expected, about 0.3 s per turn, no answer in any response |
+| **Production** in Edge: all UI checks above, plus a real student uploading two photos (live Gemini on Vercel) | simulated + real flow | **Passed** |
+| **Production photos for the new topics** (`scripts/photo_domains.py`): one photo pair per topic, each with a known mistake | real API, **synthetic images** | **First run 3/4.** Quadratic, AP and coordinates were read exactly (confidence 0.98–0.99) and the right line and wrong rule were found. Trig failed: Gemini wrote `4 sin 30 deg cos 60 deg`, `x` for ×, and LaTeX `\sqrt{3}`, so the topic was missed. I fixed the readers and the prompt and added regression tests. **Second run 4/4** |
 | A real (non-simulated) student: upload two photos, type every answer incl. an off-topic reply and a copied line (`scripts/ui_typed.py`) | real flow, my input | **Passed.** Reached mastery; no "simulated" badge |
 | Live Gemini transcription of a sample photo (`scripts/photo_check.py`) | real API, **synthetic image** | **Passed.** Question + 4/4 lines read exactly, confidence 0.98–0.99. The image uses a handwriting-style *font*, not real handwriting |
 | Live Gemini phrasing for both students, `DEMO_MODE=false` (`scripts/live_phrase_check.py`) | real API, simulated students | **Passed safety.** 13 LLM messages + 2 template fallbacks (free-tier rate limit hit); 0 leaks, 0 messages with ≠ 1 question. Wording was repetitive |
@@ -272,6 +275,8 @@ mission.
   not read line 1" rather than a wrong grade.
 - **22 wrong rules, one per line.** A line with two combined mistakes, or a rule not in the library, falls to
   "no known pattern"; the tutor then asks about the step itself.
+- **The vision model's notation varies.** The trig photo above came back with "deg", "x" for times and LaTeX. The
+  readers now accept these, but other notations will appear with real photos.
 - **Instruction words in the question.** Gemini returned the question as `Solve: 2(x + 3) = 14`. The parser
   reads only maths, so the server could not work out, and therefore could not hide, the final answer. The
   confirm screen now strips a leading "Solve:", "Find x:" and similar. Other wordings would still slip through.
@@ -303,7 +308,7 @@ python -m venv .venv
 $env:PYTHONUTF8 = '1'                  # precaution: read source files as UTF-8 on Windows
 pip install -r requirements.txt
 Copy-Item ..\.env.example .env        # GEMINI_API_KEY + GEMINI_MODEL are needed only for photo upload
-python -m pytest -q                   # 275 passed
+python -m pytest -q                   # 278 passed
 python eval_synthetic.py
 uvicorn main:app --port 8000
 
