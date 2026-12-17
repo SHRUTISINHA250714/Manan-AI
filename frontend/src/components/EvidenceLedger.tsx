@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Hypothesis } from '../types';
 import { Beaker } from './LabVisuals';
 import { ERROR_TYPE, HYP_STATE, struggleWord } from '../status';
-import { Scale } from 'lucide-react';
+import { Scale, Sparkles } from 'lucide-react';
 import { sectionLabel } from '../ui';
 
 interface Props { ledger: Hypothesis[]; ledgerNote: string; struggle?: number }
@@ -64,7 +64,13 @@ export default function EvidenceLedger({ ledger, ledgerNote, struggle }: Props) 
                       {ERROR_TYPE[h.error_type].label}
                     </span>
                   )}
-                  {h.source === 'bug_match' ? 'Matched rule' : 'Baseline explanation'} · uncertainty {h.uncertainty}
+                  {h.source === 'ai_proposed' && (
+                    <span title="Gemini proposed this rule; exact maths (SymPy) checked that it produces your line. Your answers decide if it is right."
+                      className="mr-1.5 inline-flex items-center gap-1 rounded-full border border-fuchsia-200 bg-fuchsia-50 px-1.5 py-px text-[11px] font-semibold text-fuchsia-800">
+                      <Sparkles aria-hidden="true" className="h-3 w-3" />AI-proposed · maths-checked
+                    </span>
+                  )}
+                  {h.source === 'bug_match' ? 'Matched rule' : h.source === 'ai_proposed' ? 'New rule' : 'Baseline explanation'} · uncertainty {h.uncertainty}
                 </p>
                 {(h.supports.length + h.weakens.length) > 0 && (
                   <div className="mt-2.5 flex h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true" title="Evidence for and against">

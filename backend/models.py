@@ -34,7 +34,7 @@ class Step(BaseModel):
 class Hypothesis(BaseModel):
     id: str                        # a bug id, or 'slip', or 'prerequisite'
     label: str
-    source: Literal['bug_match', 'baseline']
+    source: Literal['bug_match', 'baseline', 'ai_proposed']
     state: HypState = 'open'
     supports: list[str] = []
     weakens: list[str] = []
@@ -94,6 +94,7 @@ class Session(BaseModel):
     confidence: list[dict] = []
     log: list[dict] = []
     pending_move: Optional[Move] = None
+    ai_rule: Optional[dict] = None       # a wrong rule proposed by the LLM and verified by SymPy (server only)
     misread_checked: bool = False      # the 'did I read line N right?' question has been asked
     misread_ok: bool = False
     experiments: int = 0

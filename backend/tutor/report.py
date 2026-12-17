@@ -25,7 +25,8 @@ def recurring_pattern(s: Session) -> Optional[str]:
     if not repeated:
         return None
     b = repeated[0]
-    return f'Recurring pattern in this session: "{_label(b)}" was seen {counts[b]} times.'
+    name = (s.ai_rule or {}).get('label', b) if b == 'ai_rule' else _label(b)
+    return f'Recurring pattern in this session: "{name}" was seen {counts[b]} times.'
 
 
 def confidence_flags(s: Session) -> list[str]:

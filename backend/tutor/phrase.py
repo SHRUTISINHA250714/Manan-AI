@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, ValidationError
@@ -46,22 +47,28 @@ def _llm_json(prompt: str, schema: type[BaseModel]) -> Optional[BaseModel]:
     client = gemini_client()
     if client is None:
         return None
-    try:
-        from google.genai import types
-        resp = client.models.generate_content(
-            model=settings.gemini_model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type='application/json',
-                response_json_schema=schema.model_json_schema(),
-                temperature=0.3,
-            ),
-        )
-        return schema.model_validate_json(resp.text)
-    except (ValidationError, ValueError, TypeError) as e:
-        log.warning('LLM output failed validation: %s', e)
-    except Exception as e:                                       # network, quota, SDK errors
-        log.warning('LLM call failed: %s', e)
+    for attempt in range(2):                                     # one retry, only when the model is overloaded
+        try:
+            from google.genai import types
+            resp = client.models.generate_content(
+                model=settings.gemini_model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type='application/json',
+                    response_json_schema=schema.model_json_schema(),
+                    temperature=0.3,
+                ),
+            )
+            return schema.model_validate_json(resp.text)
+        except (ValidationError, ValueError, TypeError) as e:
+            log.warning('LLM output failed validation: %s', e)
+            return None
+        except Exception as e:                                   # network, quota, SDK errors
+            log.warning('LLM call failed: %s', e)
+            if attempt == 0 and re.search(r'\b(503|504)\b|UNAVAILABLE|DEADLINE', str(e)):
+                time.sleep(1.5)
+                continue
+            return None
     return None
 
 

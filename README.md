@@ -13,7 +13,9 @@ A Class 10 student uploads **two photos**: the maths question, and their own han
    mistake.
 2. **Checks every line against the one before it**, with exact maths (SymPy), and marks the first line where the
    solution changed: *"Check this step"*, never "wrong".
-3. **Works out why.** It matches that line against a library of **34 known wrong rules**, and also keeps
+3. **Works out why.** It matches that line against a library of **34 known wrong rules**. When none fits,
+   **Gemini proposes new wrong rules and SymPy keeps only the ones that reproduce the student's step exactly**
+   (Section 3.7). It also keeps
    "it was a slip" and "a gap in the basics" as possible explanations. Each mistake is typed as a **calculation
    slip**, a **rule error**, or a **logic error** (the numbers are right, but the method does not fit the
    situation).
@@ -41,7 +43,7 @@ integers, ages), where the tutor checks the **equation the student set up** agai
 | Correctness | **SymPy**, behind the project's own whitelist parser | Every grade is exact maths. Student text never reaches `eval` or `sympify` |
 | AI (LLM) | **Google Gemini** (`gemini-3.5-flash-lite`) | Only for reading photos, classifying a reply ("I don't know", off-topic) and optional rewording. **Never the judge of correctness** |
 | Hosting | **Vercel**: static frontend + one Python serverless function | Sessions travel with the browser, **encrypted** (Fernet), because serverless functions keep no memory |
-| Tests | pytest (322 backend tests), Playwright + Edge for browser checks | See Section 6 |
+| Tests | pytest (328 backend tests), Playwright + Edge for browser checks | See Section 6 |
 
 ## Where to find what the brief asks for
 
@@ -256,6 +258,60 @@ anyone with "reduce motion" on:
 - **A balance in the sandbox.** The two sides of the student's rule are weighed: level when equal, tipped when not.
 - **Four stations.** The four teaching approaches are shown as stations on a bench: done, current, still to come.
 
+### 3.7 Where AI is used, and why it is used there
+
+The design is **neuro-symbolic**: the LLM does what it is good at (reading handwriting, understanding a
+student's words, imagining *how* someone could have gone wrong), and exact maths decides everything that has a
+right answer. An LLM that grades maths is usually right and sometimes confidently wrong, and a tutor that is
+confidently wrong about a 15-year-old's work does real harm; it can also give the answer away.
+
+| Job | Who does it | Why |
+|---|---|---|
+| Read the photo: every line, where it is on the page, why a retake is needed | **Gemini vision, twice** (two prompts in parallel, merged) | Handwriting is perception: only a vision model can do it. Two readings expose the lines it is unsure of |
+| **Propose a wrong rule when none of the 34 known ones fits** | **Gemini** proposes up to 3; **SymPy** keeps one only if it reproduces the student's step exactly | The library can never be complete; an LLM can imagine misconceptions, but it can also invent plausible nonsense, so every proposal is checked |
+| Understand the student's reply ("idk", an answer, an explanation, off-topic) | **Gemini**, with a rule-based fallback | Students write freely |
+| Word every tutor message warmly | **Gemini** (templates in demo mode), every message passed through the answer-leak guard | Tone matters; the guard means the LLM can never reveal the answer |
+| Is this line correct? What is the answer? | **SymPy only** | Must be exact |
+| Which question tells the explanations apart, and what does each predict? | **Code**: probes on fresh numbers where the explanations disagree | Must be computed, not guessed |
+| Is the student finished, has the student mastered it? | **Code** (a new problem, every step checked) | Mastery must be earned, not judged by a model |
+
+**The AI-proposed rules, step by step** (`backend/tutor/hypothesize.py`). A student writes `x/2 + x/3 = 5` and then
+`2x/5 = 5`. No known rule fits. Gemini is asked for up to three wrong rules, each in a form the code can run:
+either a rewrite (`a/b + a/c = 2a/(b + c)`, with a = x, b = 2, c = 3) or a solving step (`ax = b  →  x = b − a`). A
+proposal is kept only if **all** of these hold, checked by code:
+
+1. it parses with the whitelist parser (the LLM's text is never `eval`ed or `sympify`ed);
+2. it is **false in general** (a true law is not a mistake), and it is not a trivial "a = a − c" that could explain
+   any slip;
+3. its left side, with the binding, really appears in the student's line;
+4. applying it turns the line into **exactly** the student's next line (up to a constant factor).
+
+A kept rule enters the evidence ledger as an *open* hypothesis, marked "AI-proposed · maths-checked". It is then
+tested like every other rule: a probe on **fresh numbers** where the rule and the right method disagree ("Work out
+3/4 + 3/5"). So the LLM never decides what the student believes; the student's own answer does. A rewrite rule
+also gets the sandbox (test the rule with your own numbers); a solving-step rule starts from another view.
+
+**Measured** (`backend/scripts/ai_hypothesis_eval.py`, live Gemini, 10 wrong steps the library does not know):
+
+| Wrong step | Rule kept (as checked by SymPy) |
+|---|---|
+| `x/2 + x/3 = 5` → `2x/5 = 5` | a/b + a/c = (a + a)/(b + c): "Adds both numerators and denominators" |
+| `3x = 12` → `x = 12 − 3` | ax = b → x = b − a |
+| `x/3 + 2 = 5` → `x + 2 = 15` | x/a + b = c → x + b = ac: multiplies only one term |
+| `−3x = 12` → `x = 4` | −ax = b → x = b/a: "Ignores the negative sign when dividing" |
+| `x/4 = 3` → `x = 3/4` | x/a = b → x = b/a: "Divides instead of multiplies" |
+| `x/5 = 2` → `x = 7` | x/a = b → x = b + a |
+| `4x + 2x = 18` → `8x = 18` | ax + bx = abx: "Multiplies coefficients when adding like terms" |
+| `3(2x) + 4 = 22` → `5x + 4 = 22` | none kept (the proposals did not reproduce the step) |
+| `6x = 18` → `x = 108` | none (no proposal came back: Gemini was returning 503 "high demand") |
+| `3(x + 4) = 2(x + 4)` → `3 = 2` | none, correctly: dividing by a factor that could be zero is not a rewrite rule |
+
+Over two runs, **7 of the 9** steps that have a rule were explained, and **every kept rule was the misconception I
+had written down for the case**, compared by code (same predicted answers on three fresh probes). No wrong rule
+was ever kept. The first run kept only 1 of 10. That run showed Gemini writing most slips as *solving steps* and
+using a fourth letter, so the checker gained the equation form and letter merging. The cost is one Gemini call,
+and only when no known rule fits.
+
 ### Architecture
 
 No database:
@@ -369,7 +425,7 @@ attempt per topic, each with a mistake. This path is a real student, not simulat
 $ python -m pytest -q
 ........................................................................ [ 51%]
 ....................................................................     [100%]
-322 passed in 10.6s
+328 passed in 11.7s
 ```
 
 | File | What it checks | Brief cases | Result |
@@ -388,6 +444,7 @@ $ python -m pytest -q
 | `test_interest.py` | **logic vs calculation errors**: four phrasings recognised (₹ / Rs, `5,000`, months, half-yearly); the right method written three ways (formula, year by year, with ₹ and commas) all check out; each logic error found and typed `method` (simple for compound, amount for interest even when unlabelled, half-yearly ignored, months as years); a slip matches no rule and is typed `calculation`; R not divided by 100 is a `rule` error; a logic error starts with "Your arithmetic may well be right…" and is taught from the situation table, not the sandbox; both students end as expected, the answer never leaks, the teacher note names the type | new examples | 16 passed |
 | `test_photo.py` | **bad handwriting**: two readings that disagree lower the confidence and keep the other reading (spacing is not a disagreement); a line only one reading saw is marked unsure; a failed second reading changes nothing; `2x = 3` (an 8 read as 3) is asked about before any diagnosis, without naming the fix, and retyping `2x = 8` makes the attempt check out; "no" re-asks, "yes" starts the diagnosis; typed lines are never questioned; photo positions, second readings and the retake reason reach the browser; the experiment result appears only after the probe is answered | new | 8 passed |
 | `test_word.py` | **word-problem setup**: three families recognised, a question with no whole-number answer is not; any correct equation accepted whatever the letter stands for (`x(x + 3) = 40`, `y(y − 3) = 40`, `l × b = 40`); perimeter-for-area found, typed as a logic error and explained by naming the area sentence without the answer; ages with years added to one person, and a kept negative root, found; a wrong answer tested against each sentence with the student's own numbers; both demo students reach a diagnosis without the answer leaking | new | 6 passed |
+| `test_hypothesize.py` | **AI-proposed rules (LLM mocked)**: a rule that reproduces the step is kept and gets probes on fresh numbers; a wrong binding, a true law, a trivial "explains any slip" claim, a rule for a different step and injected code are all rejected; a kept rule enters the ledger as `ai_proposed`, the student's probe answer moves it to "leaning" and the sandbox then tests the AI's rule; no proposal or no LLM leaves the old behaviour; the rule never reaches the browser | new | 5 passed |
 | `test_stateless.py` | Vercel mode: memory wiped before **every** request, all 10 journeys still finish; no token → 404; a tampered token → 404; the token is unreadable without the secret | deployment | 13 passed |
 
 ### 6.2 Synthetic evaluation
@@ -423,6 +480,8 @@ optimistic by construction. They say nothing about real students or learning gai
 | Both students for **interest and word problems** (and quadratics as a control) in Edge at 390 and 1440 px (`scripts/ui_domains.py`) | simulated | **Passed.** All reach the expected ending; the experiment result card appears in every confused run; no overflow, console or KaTeX errors. This run found a bug: the "picture the situation" message talked about money for a rectangle question. It now uses each topic's own example |
 | **Two readings** of a handwriting-font photo through `/api/analyze` (live Gemini) | real API, **synthetic image** | **Passed.** 4/4 lines read exactly, each with its position on the page. Gemini reported confidence 1.0, which the app treats as "typed, never question it", so photo lines are now capped at 0.99 |
 | The photo path in Edge: upload, crops beside each line, then the "did I read line 3 right?" question for an 8 written as a 3 (`scripts/ui_photo.py`) | real API, synthetic image | **Partly passed.** The photo was read exactly, the confirm screen showed 4/4 crops, and the tutor asked "Is line 3 exactly '2x = 3'?" before any diagnosis. Retyping the line in the browser could not be finished: Gemini returned "high demand" (503) and timeouts (504) for the rest of the session (the retype path is covered by `test_photo.py`). The first run found a real bug: on a clean page with little ink, the contrast stretch turned the paper black and Gemini asked for a retake ("dark"). The stretch now takes white from the paper. Since then, if one of the two readings fails, the other one is used |
+| AI-proposed rules, live (`scripts/ai_hypothesis_eval.py`) | real API, my cases | **7 of 9** unknown mistakes explained, all correctly (Section 3.7) |
+| A mistake no rule knows, typed in Edge (`scripts/ui_ai_rule.py`) | real API, my input | **Passed.** The ledger shows "Adds both the numerators and the denominators", marked AI-proposed · maths-checked; the diagnostic question uses fresh fractions (3/4 + 3/5). The first try got 503 from Gemini, so the app now retries once when the model is overloaded |
 | A photo of real handwriting | real | **Not run yet** |
 | A real Class 10 student | real | **Not run** |
 
@@ -463,8 +522,15 @@ mission.
 - **Topic recognition is by keywords and patterns.** An unusual wording ("the term after 17 in …") is not
   recognised and falls back to the linear checker, which then cannot read the lines. The student sees "I could
   not read line 1" rather than a wrong grade.
-- **34 wrong rules, one per line.** A line with two combined mistakes, or a rule not in the library, falls to
-  "no known pattern"; the tutor then asks about the step itself.
+- **34 wrong rules, one per line.** A line with two combined mistakes, or a rule not in the library, first goes to
+  Gemini for proposals (linear equations only so far). If none passes the checks, or Gemini is unavailable, it
+  falls to "no known pattern" and the tutor asks about the step itself.
+- **AI-proposed rules cover one rewrite or one solving step.** Two mistakes in one line, a rule needing more than
+  three letters, or a step that changes the equation's shape (cancelling a factor) cannot be expressed, so nothing
+  is kept. The rule's wording comes from the LLM: it is shown as written, not checked.
+- **Gemini availability.** During testing on 17 December the model returned "high demand" (503) and timeouts (504)
+  for long stretches. Every LLM job falls back safely (templates, the rule-based classifier, "no known pattern",
+  "please try again" for photos), but the AI features are then simply missing.
 - **The vision model's notation varies.** The trig photo above came back with "deg", "x" for times and LaTeX. The
   readers now accept these, but other notations will appear with real photos.
 - **Instruction words in the question.** Gemini returned the question as `Solve: 2(x + 3) = 14`. The parser
@@ -487,17 +553,20 @@ mission.
 ## 8. What I would do next
 
 1. Collect real Class 10 working and **mine the wrong-rule library from it**, instead of from textbooks.
-2. **More word-problem families** (speed–distance–time, boats and streams, two-digit numbers, AP savings
+2. **AI-proposed rules for every topic, not only linear equations**, and a growing library: a rule that is
+   proposed, verified and then confirmed by students' probe answers again and again is a candidate for the fixed
+   library (reviewed by a teacher first).
+3. **More word-problem families** (speed–distance–time, boats and streams, two-digit numbers, AP savings
    problems), and a Gemini reader for unusual wordings that only proposes a family and its numbers: two
    independent readings must agree, and every number must appear in the question, before SymPy takes over.
-3. **Measure the misread check on real photos**: how often does it ask, and how often was the line really
+4. **Measure the misread check on real photos**: how often does it ask, and how often was the line really
    misread? Then tune the confidence threshold from that, not from a guess.
-4. Measure transcription on 50 real photos, line by line.
-5. A small study: does verified transfer today predict success a week later?
-6. A teacher view that groups students by the rule they hold, and by kind of mistake (a class full of logic
+5. Measure transcription on 50 real photos, line by line (`scripts/photo_eval.py` is ready for it).
+6. A small study: does verified transfer today predict success a week later?
+7. A teacher view that groups students by the rule they hold, and by kind of mistake (a class full of logic
    errors needs a different lesson from a class full of slips).
-7. Hindi and other regional languages (the tutor character already carries no English text).
-8. Track confidence over sessions (confident-but-wrong is the most useful flag a teacher can get).
+8. Hindi and other regional languages (the tutor character already carries no English text).
+9. Track confidence over sessions (confident-but-wrong is the most useful flag a teacher can get).
 
 ## 9. Setup and run
 
@@ -511,7 +580,7 @@ python -m venv .venv
 $env:PYTHONUTF8 = '1'                  # precaution: read source files as UTF-8 on Windows
 pip install -r requirements.txt
 Copy-Item ..\.env.example .env        # GEMINI_API_KEY + GEMINI_MODEL are needed only for photo upload
-python -m pytest -q                   # 322 passed
+python -m pytest -q                   # 328 passed
 python eval_synthetic.py
 uvicorn main:app --port 8000
 
@@ -571,6 +640,7 @@ listed below, each kept small:
 | Four new topics in `backend/domains/`; `policy.py` hands non-linear sessions to `domains/engine.py` | The user asked for more of Class 10 maths. The linear path and its 140 tests are unchanged |
 | New phase `repair` (`backend/tutor/repair.py`), new move type `repair`, new endpoint `POST /api/solution` (only after the session ends) and new summary fields (`original_steps`, `corrected_solution`, `partial_solution`, `errors`, …) | The student asked to finish the problem they came with, not only to fix one line |
 | New topic `backend/domains/interest.py`; `error_type` on each rule and hypothesis; a "finished, but answers a different quantity" check in `domains/engine.py` | To tell logic errors from calculation errors, as asked |
+| New `backend/tutor/hypothesize.py`; hypothesis source `ai_proposed`; `ai_rule` on the session (server only); `AI_HYPOTHESES` setting; one retry when Gemini is overloaded | AI-proposed, maths-checked rules (Section 3.7) |
 | Two Gemini readings merged (`VISION_DOUBLE_READ`), `box` and `alt` on each step, `retake_reason` on the start response; new phase `reread` and move type `misread` (`backend/tutor/misread.py`) | Bad handwriting (Section 3.5) |
 | New topic `backend/domains/word.py`, with optional hooks `show_check` and `diagnosis_lead` used by `domains/engine.py` | Word problems: checking the setup (Section 3.4) |
 | `last_experiment` on each update and an `experiment` field in the reducer; new `ExperimentCard`, `LabVisuals`, `PhotoCrop` and `lib/photo.ts` | The Lab as an experiment bench (Section 3.6); the experiment is only sent after the probe is answered |

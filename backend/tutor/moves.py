@@ -24,6 +24,8 @@ def _line_no(s: Session) -> int:
 
 def family(s: Session) -> str:
     prev = s.steps[s.first_error - 1].text if s.first_error else s.question
+    if s.target_bug == 'ai_rule' and s.ai_rule:
+        return s.ai_rule['family']
     return checks.family_for(s.target_bug, prev)
 
 
@@ -53,7 +55,7 @@ def rung_move(s: Session) -> Move:
     fam = family(s)
     item = checks.make_check(fam, check_index(s))
     if rung == 'counterexample':
-        c = SANDBOX_CLAIMS[s.target_bug]
+        c = s.ai_rule if s.target_bug == 'ai_rule' and s.ai_rule else SANDBOX_CLAIMS[s.target_bug]
         result = evaluate(c['claim'], c['values']).model_dump()
         return Move(type='counterexample',
                     payload={'claim': c['claim'], 'claim_display': c['display'], 'values': c['values'],

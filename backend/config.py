@@ -26,6 +26,7 @@ class Settings:
     gemini_model: str = os.getenv('GEMINI_MODEL', '')         # set from current Gemini docs; never hard-code
     demo_mode: bool = os.getenv('DEMO_MODE', 'true').lower() == 'true'
     session_dump: str = os.getenv('SESSION_DUMP', '')        # optional path for a JSON dump of sessions
+    ai_hypotheses: bool = os.getenv('AI_HYPOTHESES', 'true').lower() == 'true'   # LLM proposes, SymPy checks
     vision_double_read: bool = os.getenv('VISION_DOUBLE_READ', 'true').lower() == 'true'   # read each photo twice
     session_secret: str = os.getenv('SESSION_SECRET', '')    # set on serverless hosts: encrypted session tokens
     allowed_origins: tuple = tuple(os.getenv('ALLOWED_ORIGINS', 'http://localhost:5173').split(','))

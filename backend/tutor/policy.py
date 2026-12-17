@@ -18,7 +18,7 @@ from typing import Optional
 
 from bugs.matcher import build_hypotheses, match_bugs
 from config import settings
-from models import LADDER, PublicMove, Session, Step, Update
+from models import LADDER, Hypothesis, PublicMove, Session, Step, Update
 from probes.select import _state, apply_evidence, choose_probe, predict, reply_value, top_hypothesis
 from transfer.generate import DEMO_TWINS, check_transfer, first_error_pair, make_twin
 from tutor import checks, moves
@@ -162,16 +162,50 @@ def diagnose_at(s: Session, texts: list[str], fe: int) -> str:
     s.correct_step = '' if same_structure(parse_line(step), parse_line(prev)) else step
     s.hypotheses = build_hypotheses(prev, cur, fe + 1)
     bug_ids = [h.id for h in s.hypotheses if h.source == 'bug_match']
+    if not bug_ids and s.persona is None:             # simulated students stay deterministic
+        _ai_hypothesis(s, prev, cur, fe)
+        bug_ids = [h.id for h in s.hypotheses if h.source == 'ai_proposed']
     s.target_bug = bug_ids[0] if bug_ids else None
     s.ledger_note = '' if bug_ids else 'no known pattern'
-    s.concept = BUG_TO_CONCEPT.get(s.target_bug, 'distributive_property')
+    s.concept = (s.ai_rule['concept'] if s.target_bug == 'ai_rule'
+                 else BUG_TO_CONCEPT.get(s.target_bug, 'distributive_property'))
     s.bug_hits += [{'where': f'line {fe + 1}', 'bug_id': b} for b in bug_ids]
     s.phase = 'diagnose'
     return _next_probe_or_locate(s)
 
 
+def _ai_hypothesis(s: Session, prev: str, cur: str, fe: int) -> None:
+    """No known rule fits: let the LLM propose rules, keep only one SymPy has verified (tutor/hypothesize.py)."""
+    from tutor import hypothesize
+    try:
+        kept = hypothesize.propose(prev, cur, fe + 1)
+    except Exception:                                     # a proposal must never break the diagnosis
+        kept = None
+    if not kept:
+        return
+    s.ai_rule = kept
+    bind = ', '.join(f'{k} = {v}' for k, v in kept['binding'].items())
+    s.hypotheses.insert(0, Hypothesis(
+        id='ai_rule', label=kept['label'], source='ai_proposed',
+        supports=[f'Proposed by AI, then checked by exact maths: the rule {kept["display"]} (with {bind}) turns '
+                  f'line {fe} into exactly line {fe + 1}']))
+
+
+def _has_claim(s: Session) -> bool:
+    return s.target_bug in SANDBOX_CLAIMS or (s.target_bug == 'ai_rule' and bool(s.ai_rule)
+                                              and s.ai_rule.get('kind') == 'rewrite')
+
+
 def _next_probe_or_locate(s: Session) -> str:
-    chosen = choose_probe(s.hypotheses, s.asked_probes)
+    if s.ai_rule and any(h.id == 'ai_rule' and h.state in ('open', 'leaning') for h in s.hypotheses):
+        from tutor import hypothesize
+        for probe, wrong, right in hypothesize.probes_for(s.ai_rule):
+            if probe.id in s.asked_probes:
+                continue
+            s.asked_probes.append(probe.id)
+            s.pending_preds = {'ai_rule': str(wrong), 'slip': str(right)}
+            return _send(s, moves.probe_move(probe, right))
+    chosen = choose_probe([h for h in s.hypotheses if h.source != 'ai_proposed'], s.asked_probes)
     if chosen is None:                       # nothing discriminates: ask the student about the step itself
         s.phase = 'teach'
         return _send(s, moves.locate_move(s))
@@ -252,7 +286,7 @@ def handle_turn(s: Session, text: str, confidence: Optional[int] = None) -> Upda
         s.locate_fails += 1
         s.struggle += 0 if idk else 1
         if s.locate_fails >= 2:
-            s.rung = 0 if s.target_bug in SANDBOX_CLAIMS else 1
+            s.rung = 0 if _has_claim(s) else 1
             return update(s, _enter_rung(s))
         return update(s, _send(s, moves.locate_move(s)))
 
@@ -296,7 +330,7 @@ def _enter_rung(s: Session) -> str:
     s.fails_on_rung = 0
     if LADDER[s.rung] == 'prerequisite':
         s.drill_index = 0
-    if LADDER[s.rung] == 'counterexample' and s.target_bug not in SANDBOX_CLAIMS:
+    if LADDER[s.rung] == 'counterexample' and not _has_claim(s):
         s.rung = 1                                  # no rule to test: start at representation
     return _send(s, moves.rung_move(s))
 

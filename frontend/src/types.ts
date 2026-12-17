@@ -29,7 +29,7 @@ export interface Experiment {
 }
 
 export interface Hypothesis {
-  id: string; label: string; source: 'bug_match' | 'baseline';
+  id: string; label: string; source: 'bug_match' | 'baseline' | 'ai_proposed';
   state: HypState; supports: string[]; weakens: string[];
   uncertainty: 'high' | 'medium' | 'low'; probe_hits: number; probe_misses: number;
   error_type?: ErrorType;
