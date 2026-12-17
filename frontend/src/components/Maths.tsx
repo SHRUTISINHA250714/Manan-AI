@@ -37,7 +37,9 @@ export function textToTex(text: string): string {
   t = t.replace(/(?<![a-z])(sin|cos|tan)\s*\(?\s*(\d+)\s*\)?/g, '\\$1 $2^\\circ');
   t = t.replace(/\b([a-zA-Z])(\d+)\b/g, '$1_{$2}');          // a10 -> a_{10}, S12 -> S_{12}, x1 -> x_{1}
   t = t.replace(/±|\+\/-/g, ' \\pm ');
-  return t.replace(/[·*]/g, ' \\cdot ').replace(/×/g, ' \\times ');
+  t = t.replace(/[·*]/g, ' \\cdot ').replace(/×/g, ' \\times ');
+  // 'x = 2 or x = 5': KaTeX would set 'or' as the variables o·r, glued to its neighbours
+  return t.replace(/\b(or|and)\b/gi, (w) => `\\;\\text{${w.toLowerCase()}}\\;`);
 }
 
 /** Plain-text display for sentences: sqrt( -> √(, ^2 -> ². */
