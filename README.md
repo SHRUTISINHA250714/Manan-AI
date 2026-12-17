@@ -1,6 +1,7 @@
 # MANAN AI: a maths tutor that finds where a student's thinking broke
 
-**Live app:** https://manan-ai-eight.vercel.app (no sign-up; the demo students need no photo)
+**Live app:** https://manan-ai-eight.vercel.app (no sign-up; the demo students need no photo)  
+**Slides:** [docs/MANAN_AI_Seekho.pptx](docs/MANAN_AI_Seekho.pptx) (10 editable slides; the speaker notes carry the demo-video script)
 
 ## What it does, in one minute
 
@@ -41,7 +42,7 @@ integers, ages), where the tutor checks the **equation the student set up** agai
 | Tutor character | **Manan**, an original animated SVG (a few KB) that reacts to what the tutor is doing | A 3D model would add megabytes on mobile data; see Section 3.3 |
 | Backend | **Python 3.12, FastAPI**, Pydantic | One small API: `/analyze`, `/confirm`, `/turn`, `/transfer/submit`, `/summary`, `/solution` |
 | Correctness | **SymPy**, behind the project's own whitelist parser | Every grade is exact maths. Student text never reaches `eval` or `sympify` |
-| AI (LLM) | **Google Gemini** (`gemini-3.5-flash-lite`) | Only for reading photos, classifying a reply ("I don't know", off-topic) and optional rewording. **Never the judge of correctness** |
+| AI (LLM) | **Google Gemini** (`gemini-3.5-flash-lite`) | Reading photos (twice), classifying a reply ("I don't know", off-topic), optional rewording, and **proposing new wrong rules** that SymPy then checks. **Never the judge of correctness** (Section 3.7) |
 | Hosting | **Vercel**: static frontend + one Python serverless function | Sessions travel with the browser, **encrypted** (Fernet), because serverless functions keep no memory |
 | Tests | pytest (328 backend tests), Playwright + Edge for browser checks | See Section 6 |
 
@@ -53,6 +54,7 @@ integers, ages), where the tutor checks the **equation the student set up** agai
 | The test cases I tried | [4](#4-the-demo-students), [6](#6-test-cases-and-actual-results) |
 | Where the AI still fails, and what I would do next | [7](#7-where-it-still-fails), [8](#8-what-i-would-do-next) |
 | How to run it | [9](#9-setup-and-run) |
+| Presentation for the demo video | [docs/MANAN_AI_Seekho.pptx](docs/MANAN_AI_Seekho.pptx): problem, competitors, flow, Misconception Lab, both students, architecture, AI decisions, tests and limits. Every number in it comes from this README |
 
 ---
 
