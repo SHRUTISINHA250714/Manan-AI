@@ -174,7 +174,7 @@ def template(move: Move, s: Session) -> str:
     if t == 'transfer' and p.get('task'):
         lead = 'Here is one more problem of the same kind.' if p['attempt'] > 1 else \
             'Nice work. Now a new problem of the same kind.'
-        return f'{lead} {p["task"]}. Can you work it out, one step per line?'
+        return f'{lead} {p["task"].rstrip(".")}. Can you work it out, one step per line?'
     if t == 'transfer':
         if p['attempt'] > 1:
             return f'Here is one more problem of the same kind. Can you solve {p["problem"]}, one step per line?'

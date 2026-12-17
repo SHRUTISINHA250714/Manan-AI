@@ -35,7 +35,7 @@ arithmetic progressions, coordinate geometry, trigonometric values, simple and c
 | Correctness | **SymPy**, behind the project's own whitelist parser | Every grade is exact. Student or LLM text never reaches `eval` or `sympify` |
 | AI | **Google Gemini** (`gemini-3.5-flash-lite`) | Reads photos, understands replies, words messages, proposes wrong rules. **Never judges correctness** |
 | Hosting | Vercel: static frontend + one Python serverless function | Sessions travel with the browser, **encrypted** (Fernet), so no database is needed |
-| Tests | pytest (**329 tests**), Playwright + Edge for browser checks | Section 6 |
+| Tests | pytest (**330 tests**), Playwright + Edge for browser checks | Section 6 |
 
 ## Where to find what the brief asks for
 
@@ -243,7 +243,7 @@ table instead of the sandbox.
 
 ## 6. Tests and results
 
-### 6.1 Automated tests: 329 passed
+### 6.1 Automated tests: 330 passed
 
 | File | Checks | Tests |
 |---|---|---|
@@ -255,7 +255,7 @@ table instead of the sandbox.
 | `test_guard.py`, `test_transfer.py` | answer never leaks; mastery is strict | 5 + 8 |
 | `test_api.py`, `test_stateless.py` | full API flow; no hidden field in responses; Vercel encrypted-token mode; tampered tokens rejected | 12 + 13 |
 | `test_domains.py` | the four extra maths topics: recognition, line checks, every wrong rule, both students | 129 |
-| `test_interest.py`, `test_word.py` | logic vs calculation errors; word-problem equations checked against the question | 16 + 7 |
+| `test_interest.py`, `test_word.py` | logic vs calculation errors; word-problem equations checked against the question | 16 + 8 |
 | `test_photo.py` | two readings merged; a likely misread is asked about before diagnosis | 9 |
 | `test_hypothesize.py` | AI-proposed rules: good ones kept; wrong, trivial or injected ones rejected | 5 |
 
@@ -313,7 +313,7 @@ python -m venv .venv
 $env:PYTHONUTF8 = '1'
 pip install -r requirements.txt
 Copy-Item ..\.env.example .env        # add GEMINI_API_KEY to use photo upload
-python -m pytest -q                   # 329 passed
+python -m pytest -q                   # 330 passed
 uvicorn main:app --port 8000
 
 # frontend (second terminal)

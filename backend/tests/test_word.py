@@ -78,3 +78,16 @@ def test_answer_sentences_finish_the_solution_and_one_sentence_questions_are_quo
     r = verify_lines(W, ['x(x + 1) = 56', 'x = 7', 'The integers are 7 and 9'], q)
     msg = W.diagnosis_lead(r.checks[r.first_error], q, r.first_error)
     assert '""' not in msg and '7 × 9 = 63: that does NOT fit' in msg
+
+
+def test_an_equation_reply_is_read_as_the_setup_it_states():
+    """Probe replies like 'x(x + 3) = 40' are the student's setup: a right equation is a right answer."""
+    from domains import get
+    d = get('word')
+    p = d.recognise('The length of a rectangle is 3 m more than its breadth. Its area is 40 m². '
+                    'Find its length and breadth.')
+    want = d.answer(p)
+    for right in ('x*(x+3)=40', 'x(x - 3) = 40', 'x^2 + 3x - 40 = 0', 'x = 5', 'breadth = 5, length = 8'):
+        assert d.read_answer(right, p) == want, right
+    perimeter = d.read_answer('2(x + x + 3) = 40', p)          # the perimeter rule's own prediction
+    assert perimeter != want and perimeter == d.rule_quantities('rect_perimeter_for_area', p)['ans'][0]

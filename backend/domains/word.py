@@ -370,11 +370,42 @@ class Word(Domain):
         return True
 
     def read_answer(self, text: str, p: Problem):
+        t = self._clean(text or '')
+        if '=' in t and re.search(r'[a-z]', t.replace('sqrt', '')) and not self._labelled_sentence(t, p):
+            return self._equation_answer(t, p)
         nums = [_num(x) for x in re.findall(NUM, (text or '').replace('−', '-'))]
         nums = [x for x in nums if x is not None]
         if not nums:
             return None
         return frozenset(nums) if len(nums) > 1 else nums[0]
+
+    def _equation_answer(self, t: str, p: Problem):
+        """A reply that is an equation ('x(x + 3) = 40', 'x = 5'): what the student's setup leads to.
+        An equation the true values satisfy is the right setup, so it counts as the right answer;
+        otherwise its positive root is read as the first unknown, the way the student set it up."""
+        st = next((s for s in re.split(r'\s*(?:,|;|\band\b|\bor\b)\s*', t)
+                   if '=' in s and re.search(r'[a-z]', s.replace('sqrt', ''))), '')
+        letters = sorted(set(re.findall(r'[a-z]', st.replace('sqrt', ''))))
+        if len(letters) != 1 or re.search(r'[a-z]{2,}', st.replace('sqrt', '')):
+            return None
+        parts = [x.strip() for x in st.split('=')]
+        if len(parts) != 2 or not all(parts):
+            return None
+        try:
+            sides = [to_sympy(parse_side(x, allowed_vars=frozenset(letters))) for x in parts]
+        except Exception:
+            return None
+        eq, x = sides[0] - sides[1], sp.Symbol(letters[0])
+        if self._satisfied([eq], [x], list(self.roles(p).values())):
+            return self.answer(p)
+        roots = self._solutions(eq, [x])
+        roots = sorted(roots, key=float) if isinstance(roots, frozenset) else [roots]
+        roots = [r for r in roots if r.is_real]
+        if not roots:
+            return None
+        r = next((v for v in roots if v > 0), roots[0])
+        k = p.params.get('k')
+        return frozenset({r, r + k}) if p.kind in ('rect', 'consec') and k else r
 
     # --------------------------------------------------------------- wrong rules
     def rule_systems(self, rule_id: str, p: Problem) -> list[dict]:
