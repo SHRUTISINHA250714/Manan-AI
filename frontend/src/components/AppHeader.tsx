@@ -16,12 +16,15 @@ export default function AppHeader({ persona, canRestart, confirmRestart, onResta
   const restart = () => { setAsking(false); onRestart(); };
 
   return (
-    <header className="border-b border-slate-200 bg-white px-4 sm:px-6">
+    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/75 px-4 shadow-[0_1px_0_rgb(255_255_255/.6),0_8px_24px_-20px_rgb(79_70_229/.35)] backdrop-blur-xl sm:px-6">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 py-3">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <TutorAvatar size={40} still />
           <div className="min-w-0">
-            <p className="whitespace-nowrap text-base font-bold tracking-tight text-slate-900">MANAN AI</p>
+            <p className="flex items-center gap-2 whitespace-nowrap text-base font-bold tracking-tight text-slate-900">
+              MANAN <span className="bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">AI</span>
+              <span className="hidden rounded-full border border-indigo-200 bg-indigo-50 px-2 py-px text-[10px] font-semibold uppercase tracking-wider text-indigo-700 md:inline">Class 10 maths</span>
+            </p>
             <p className="hidden truncate text-xs text-slate-500 sm:block">Understand the thinking behind every answer</p>
           </div>
         </div>

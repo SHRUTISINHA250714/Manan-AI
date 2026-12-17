@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useState, type ReactNode } from 'react';
+import { Camera, ClipboardCheck, FlaskConical, Keyboard, Trophy } from 'lucide-react';
 import AppHeader from './components/AppHeader';
 import DemoControls from './components/DemoControls';
 import ErrorBanner from './components/ErrorBanner';
@@ -6,6 +7,8 @@ import EvidenceLedger from './components/EvidenceLedger';
 import HomeView from './components/HomeView';
 import JourneyProgress from './components/JourneyProgress';
 import Maths from './components/Maths';
+import PageHeader from './components/PageHeader';
+import SiteFooter from './components/SiteFooter';
 import StepTimeline from './components/StepTimeline';
 import SummaryView from './components/SummaryView';
 import Toast from './components/Toast';
@@ -30,15 +33,6 @@ function journey(s: State, view: StartView): { current: number; sub?: string } {
   if (s.screen === 'confirm') return { current: 3 };
   if (s.screen === 'workspace') return { current: 4, sub: LAB_STAGE[s.phase] };
   return { current: 5 };
-}
-
-function PageTitle({ title, subtitle }: { title: string; subtitle?: ReactNode }) {
-  return (
-    <div className="mx-auto mb-5 w-full max-w-6xl">
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
-      {subtitle && <p className="mt-1 text-sm text-slate-600">{subtitle}</p>}
-    </div>
-  );
 }
 
 export default function App() {
@@ -89,6 +83,8 @@ export default function App() {
     }
   }, [state.phase, state.screen]);                       // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); }, [state.screen, view]);
+
   const j = journey(state, view);
   const labels = ['Home', state.demoPersona ? 'Demo photo' : view === 'type' ? 'Type' : 'Upload', 'Confirm steps', 'Misconception Lab', 'Summary'];
   const ended = state.phase === 'mastered' || state.phase === 'handoff';
@@ -104,23 +100,21 @@ export default function App() {
   } else if (state.screen === 'start' && view === 'type') {
     content = (
       <>
-        <PageTitle title="Type your working" subtitle="No photo needed: type the question and each line of your attempt." />
+        <PageHeader icon={Keyboard} step="Step 2 of 5" title="Type your working" subtitle="No photo needed: type the question and each line of your attempt." width="max-w-5xl" />
         <TypedEntry onSubmit={onTyped} loading={state.loading} onBack={() => setView('home')} />
       </>
     );
   } else if (state.screen === 'start') {
     content = (
       <>
-        <PageTitle title="Upload your working" subtitle="Two photos: the question, and your attempt." />
+        <PageHeader icon={Camera} step="Step 2 of 5" title="Upload your working" subtitle="Two photos: the question, and your attempt." width="max-w-5xl" />
         <UploadPanel onAnalyze={onAnalyze} needsRetake={state.needsRetake} loading={state.loading} onBack={() => setView('home')} />
       </>
     );
   } else if (state.screen === 'confirm') {
     content = (
       <>
-        <div className="mx-auto w-full max-w-3xl">
-          <PageTitle title="Check what I read" subtitle="Fix anything I misread. Nothing is graded until you confirm." />
-        </div>
+        <PageHeader icon={ClipboardCheck} step="Step 3 of 5" title="Check what I read" subtitle="Fix anything I misread. Nothing is graded until you confirm." width="max-w-3xl" />
         <TranscriptConfirm question={state.question} steps={state.steps} questionMismatch={state.questionMismatch}
           serverMessage={state.chat.length ? lastTutor?.text : undefined} loading={state.loading}
           onConfirm={onConfirm} onBack={onRestart} />
@@ -130,9 +124,14 @@ export default function App() {
   } else if (inLab) {
     content = (
       <div className="mx-auto flex w-full max-w-6xl flex-col lg:min-h-0 lg:flex-1">
-        <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/30">
+            <FlaskConical className="h-5 w-5" />
+          </span>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Misconception Lab</h1>
-          <p className="text-sm text-slate-600">Question: <Maths text={state.question} /></p>
+          <p className="min-w-0 rounded-full border border-slate-200 bg-white/80 px-3 py-1 text-sm text-slate-600 shadow-sm">
+            Question: <span className="text-slate-900"><Maths text={state.question} /></span>
+          </p>
         </div>
         <div className="lg:min-h-0 lg:flex-1">
           <Workspace
@@ -152,14 +151,14 @@ export default function App() {
   } else if (state.summary) {
     content = (
       <>
-        <div className="mx-auto w-full max-w-3xl"><PageTitle title="Your learning summary" subtitle="What was found, what was tried, and what to do next." /></div>
+        <PageHeader icon={Trophy} step="Step 5 of 5" title="Your learning summary" subtitle="What was found, what was tried, and what to do next." width="max-w-4xl" />
         <SummaryView summary={state.summary} onRestart={onRestart} />
       </>
     );
   }
 
   return (
-    <div className={`flex min-h-dvh flex-col ${inLab ? 'lg:h-dvh' : ''}`}>
+    <div className={`app-bg flex min-h-dvh flex-col ${inLab ? 'lg:h-dvh' : ''}`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:shadow">
         Skip to content
       </a>
@@ -167,11 +166,12 @@ export default function App() {
         confirmRestart={state.screen === 'confirm' || (inLab && !ended)} onRestart={onRestart}>
         <JourneyProgress current={j.current} labels={labels} subLabel={j.sub} />
       </AppHeader>
-      <main id="main" key={`${state.screen}-${view}`} className={`fade-in flex-1 px-4 py-5 sm:px-6 ${inLab ? 'lg:flex lg:min-h-0 lg:flex-col' : ''}`}>
+      <main id="main" key={`${state.screen}-${view}`} className={`page-enter flex-1 px-4 py-6 sm:px-6 sm:py-8 ${inLab ? 'lg:flex lg:min-h-0 lg:flex-col lg:py-5' : ''}`}>
         <ErrorBanner error={state.error} onRetry={state.lastAction}
           onDismiss={() => dispatch({ type: 'ERROR', message: '' })} />
         {content}
       </main>
+      {!inLab && <SiteFooter />}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );

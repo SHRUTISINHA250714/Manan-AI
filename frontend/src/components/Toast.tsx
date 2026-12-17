@@ -13,8 +13,8 @@ export default function Toast({ message, onDone }: Props) {
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 lg:bottom-6">
       {message && (
-        <div className="fade-in flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg">
-          <span aria-hidden="true" className="text-emerald-400">✓</span>
+        <div className="page-enter flex items-center gap-2.5 rounded-2xl bg-slate-900/95 px-4 py-2.5 text-sm font-medium text-white shadow-xl shadow-indigo-900/20 ring-1 ring-white/10 backdrop-blur">
+          <span aria-hidden="true" className="pop-in flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 text-xs text-white">✓</span>
           {message}
         </div>
       )}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { ListChecks, MessageCircle, Scale, type LucideIcon } from 'lucide-react';
 import { card, focusRing } from '../ui';
 
 type Tab = 'steps' | 'tutor' | 'evidence';
@@ -11,10 +12,10 @@ interface Props {
   evidenceKey: string;
 }
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'steps', label: 'Steps' },
-  { id: 'tutor', label: 'Tutor' },
-  { id: 'evidence', label: 'Evidence' },
+const TABS: { id: Tab; label: string; Icon: LucideIcon }[] = [
+  { id: 'steps', label: 'Steps', Icon: ListChecks },
+  { id: 'tutor', label: 'Tutor', Icon: MessageCircle },
+  { id: 'evidence', label: 'Evidence', Icon: Scale },
 ];
 
 /** The Misconception Lab: three tabs on phones, two columns on tablets, three columns on laptops. */
@@ -45,7 +46,7 @@ export default function Workspace({ steps, tutor, evidence, stepsKey, evidenceKe
 
   const panel = (id: Tab, order: string, content: ReactNode, extra = '') => (
     <section id={`ws-panel-${id}`} role="tabpanel" aria-labelledby={`ws-tab-${id}`}
-      className={`${tab === id ? 'fade-in flex' : 'hidden'} ${card} min-h-0 min-w-0 flex-col p-4 md:flex ${order} ${extra}`}>
+      className={`${tab === id ? 'fade-in flex' : 'hidden'} ${card} thin-scroll min-h-0 min-w-0 flex-col p-4 md:flex ${order} ${extra}`}>
       {content}
     </section>
   );
@@ -53,14 +54,15 @@ export default function Workspace({ steps, tutor, evidence, stepsKey, evidenceKe
   return (
     <div className="flex min-h-0 flex-col lg:h-full">
       <div role="tablist" aria-label="Misconception Lab panels" onKeyDown={onKey}
-        className="sticky top-0 z-20 -mx-4 mb-3 flex gap-1 border-b border-slate-200 bg-slate-50/95 px-4 py-2 backdrop-blur md:hidden">
+        className="sticky top-[4.5rem] z-20 mb-3 flex gap-1 rounded-2xl border border-slate-200/80 bg-white/80 p-1 shadow-sm backdrop-blur-xl md:hidden">
         {TABS.map((t) => (
           <button key={t.id} id={`ws-tab-${t.id}`} role="tab" type="button" aria-selected={tab === t.id}
             aria-controls={`ws-panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1} onClick={() => choose(t.id)}
-            className={`relative flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${focusRing} ${
-              tab === t.id ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>
+            className={`relative flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition-all duration-200 ${focusRing} ${
+              tab === t.id ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25' : 'text-slate-600 hover:bg-indigo-50'}`}>
+            <t.Icon aria-hidden="true" className="h-4 w-4" />
             {t.label}
-            {dots[t.id] && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-indigo-500" aria-label="updated" />}
+            {dots[t.id] && <span className="absolute right-2 top-2 h-2 w-2 animate-pulse rounded-full bg-amber-400 ring-2 ring-white" aria-label="updated" />}
           </button>
         ))}
       </div>

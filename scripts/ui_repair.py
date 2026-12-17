@@ -25,7 +25,7 @@ def send(page, text):
     page.get_by_role('button', name='Send answer').click()
     page.wait_for_function("() => !document.querySelector('#tutor-answer') || !document.querySelector('#tutor-answer').disabled")
     page.wait_for_timeout(400)
-    msg = page.locator('.bg-indigo-50 p.whitespace-pre-line').last.inner_text()
+    msg = page.locator('[data-role=tutor-msg]').last.inner_text()
     print(f'  student: {text!r}\n  tutor:   {msg}')
     return msg
 
@@ -38,7 +38,7 @@ def start(page):
     page.get_by_role('button', name='Check my working').click()
     page.get_by_role('button', name='Confirm steps').click()
     page.wait_for_selector('#tutor-answer')
-    print('  tutor:  ', page.locator('.bg-indigo-50 p.whitespace-pre-line').last.inner_text())
+    print('  tutor:  ', page.locator('[data-role=tutor-msg]').last.inner_text())
 
 
 ok = True
@@ -59,7 +59,7 @@ with sync_playwright() as p:
         send(page, '6x - 7 = 19')
         m = send(page, '6x = 19 - 7')                     # second mistake: a new diagnosis
         ok &= 'line 4' in m
-        ans = page.locator('.bg-indigo-50 p.whitespace-pre-line').last.inner_text()
+        ans = page.locator('[data-role=tutor-msg]').last.inner_text()
         # answer the probe 'Solve x + b = c' correctly, then rewrite the line when asked
         import re
         mm = re.search(r'x \+ (\d+) = (\d+)', ans)

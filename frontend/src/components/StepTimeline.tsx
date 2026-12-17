@@ -1,5 +1,6 @@
 import type { Step, StepStatus } from '../types';
 import { STEP_STATUS } from '../status';
+import { ListChecks } from 'lucide-react';
 import { focusRing, sectionLabel } from '../ui';
 import Maths from './Maths';
 
@@ -26,21 +27,24 @@ export default function StepTimeline({ steps, firstError, selected, onSelect }: 
   return (
     <div>
       <div className="mb-3 flex items-baseline justify-between gap-2">
-        <h2 className={sectionLabel}>Your steps</h2>
+        <h2 className={`${sectionLabel} flex items-center gap-1.5`}><ListChecks aria-hidden="true" className="h-4 w-4 text-indigo-500" />Your steps</h2>
         {firstError !== null && <span className="text-xs text-slate-500">Tap a step to replay it</span>}
       </div>
-      <ol className="space-y-2">
+      <ol className="stagger relative space-y-2.5 before:absolute before:bottom-4 before:left-[0.6rem] before:top-4 before:w-0.5 before:rounded-full before:bg-gradient-to-b before:from-indigo-200 before:to-violet-200">
         {steps.map((s, i) => {
           const st = STEP_STATUS[s.status];
           const open = selected === i;
           return (
-            <li key={s.idx}>
+            <li key={s.idx} className="relative pl-6">
+              <span aria-hidden="true" className={`absolute left-0 top-4 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white text-[10px] font-bold text-white shadow ${
+                s.status === 'correct' ? 'bg-emerald-500' : s.status === 'first_error' ? 'bg-amber-500 ping-ring' : s.status === 'later_error' ? 'bg-orange-500'
+                  : s.status === 'unsupported' ? 'bg-violet-500' : 'bg-slate-400'}`}>{st.icon}</span>
               <button
                 type="button"
                 aria-expanded={open}
                 aria-controls={`replay-${i}`}
                 onClick={() => onSelect(open ? null : i)}
-                className={`w-full rounded-xl border border-l-4 bg-white px-3 py-2.5 text-left transition-all duration-150 hover:bg-slate-50 ${st.accent} ${
+                className={`w-full rounded-xl border border-l-4 bg-white px-3 py-2.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-px hover:shadow-md ${st.accent} ${
                   open ? 'border-indigo-300 ring-2 ring-indigo-200' : 'border-slate-200'} ${focusRing}`}
               >
                 <span className="flex items-center gap-2">

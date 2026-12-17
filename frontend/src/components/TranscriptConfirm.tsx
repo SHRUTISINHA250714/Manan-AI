@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import type { Step } from '../types';
 import { btnPrimary, btnSecondary, btnSmall, card, sectionLabel, textInput } from '../ui';
 import Maths from './Maths';
+import { Plus, Trash2 } from 'lucide-react';
 import Spinner from './Spinner';
+import TutorAvatar from './TutorAvatar';
 
 interface Props {
   question: string;
@@ -44,7 +46,15 @@ export default function TranscriptConfirm({ question, steps, questionMismatch, s
   const lines = rows.map((r) => r.text.trim()).filter(Boolean);
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-5">
+    <div className="stagger mx-auto w-full max-w-3xl space-y-5">
+      <div className="flex items-start gap-3">
+        <TutorAvatar size={56} mood={rows.some((r) => r.orig && r.orig.confidence < 0.8) ? 'curious' : 'happy'} />
+        <p className="relative mt-1 rounded-2xl rounded-tl-sm border border-indigo-100 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm">
+          Here is what I read. {rows.some((r) => r.orig && r.orig.confidence < 0.8)
+            ? 'I was not sure about the lines marked in amber, so please check those first.'
+            : 'Please check every line. If something is wrong, fix it before I check your working.'}
+        </p>
+      </div>
       {serverMessage && (
         <div role="alert" className="fade-in rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           {serverMessage}
@@ -68,20 +78,24 @@ export default function TranscriptConfirm({ question, steps, questionMismatch, s
             const low = unchanged && r.orig!.confidence < 0.8;
             const mismatchHere = questionMismatch && i === 0;
             return (
-              <li key={r.key} className={`fade-in rounded-xl border p-3 transition-colors ${
-                low || mismatchHere ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white'}`}>
+              <li key={r.key} className={`fade-in rounded-2xl border p-3 transition-all duration-200 hover:shadow-sm ${
+                low || mismatchHere ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white hover:border-indigo-200'}`}>
                 <div className="flex items-center gap-2">
-                  <span className="w-6 shrink-0 text-right text-sm font-semibold text-slate-500">{i + 1}</span>
+                  <span aria-hidden="true" className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                    low || mismatchHere ? 'bg-amber-100 text-amber-800' : 'bg-indigo-50 text-indigo-700'}`}>{i + 1}</span>
                   <label htmlFor={`line-${r.key}`} className="sr-only">Line {i + 1}</label>
                   <input id={`line-${r.key}`} className={textInput} value={r.text} disabled={loading} maxLength={120}
                     spellCheck={false} autoComplete="off" onChange={(e) => edit(r.key, e.target.value)} />
                   <button type="button" className={`${btnSmall} shrink-0`} disabled={loading || rows.length <= 1}
-                    onClick={() => remove(r.key)} aria-label={`Remove line ${i + 1}`}>✕</button>
+                    onClick={() => remove(r.key)} aria-label={`Remove line ${i + 1}`}><Trash2 aria-hidden="true" className="h-3.5 w-3.5" /></button>
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2 pl-8 text-sm">
+                <div className="mt-2 flex flex-wrap items-center gap-2 pl-9 text-sm">
                   {unchanged ? (
-                    <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${
                       low ? 'border-amber-300 bg-amber-100 text-amber-900' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
+                      <span aria-hidden="true" className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-200">
+                        <span className={`block h-full rounded-full ${low ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${Math.round(r.orig!.confidence * 100)}%` }} />
+                      </span>
                       {Math.round(r.orig!.confidence * 100)}%{low && ' · please check'}
                     </span>
                   ) : (
@@ -101,7 +115,7 @@ export default function TranscriptConfirm({ question, steps, questionMismatch, s
           })}
         </ol>
         <button type="button" className={`${btnSmall} mt-3`} onClick={add} disabled={loading || rows.length >= 20}>
-          + Add line
+          <Plus aria-hidden="true" className="h-3.5 w-3.5" /> Add line
         </button>
         <p className="mt-3 text-xs text-slate-500">
           Type maths like <span className="font-mono">2(x+3)=14</span>, <span className="font-mono">a10 = 3 + 9*4</span> or <span className="font-mono">sqrt(9 + 16)</span>.

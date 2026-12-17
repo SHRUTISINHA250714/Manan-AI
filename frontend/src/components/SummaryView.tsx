@@ -1,8 +1,12 @@
 import { useState, type ReactNode } from 'react';
+import {
+  BookOpenCheck, Eye, FlaskConical, ListOrdered, MessageSquareQuote, PenLine, Repeat, Rocket, Target, type LucideIcon,
+} from 'lucide-react';
 import type { MissionItem, SolutionResponse, Summary } from '../types';
 import { api } from '../services/api';
 import { HYP_STATE } from '../status';
-import { btnPrimary, btnSmall, card, sectionLabel } from '../ui';
+import { btnPrimary, btnSmall, card, gradientText, sectionLabel } from '../ui';
+import Reveal from './Reveal';
 import EvidenceLedger from './EvidenceLedger';
 import Maths from './Maths';
 import TeacherNote from './TeacherNote';
@@ -11,12 +15,51 @@ import { ERROR_TYPE } from '../status';
 
 interface Props { summary: Summary; onRestart: () => void }
 
+const SECTION_ICONS: Record<string, LucideIcon> = {
+  'Your solution, finished': PenLine, 'Your solution so far': PenLine, 'What we tested': FlaskConical,
+  'New problems': Repeat, 'Your explanation': MessageSquareQuote, 'Worth a second look': Eye,
+  'Practice mission': Rocket, 'Full worked solution': BookOpenCheck,
+};
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const Icon = SECTION_ICONS[title] ?? ListOrdered;
   return (
-    <section className={`${card} p-4 sm:p-5`}>
-      <h2 className={`${sectionLabel} mb-3`}>{title}</h2>
+    <Reveal as="section" className={`${card} p-5 sm:p-6`}>
+      <h2 className={`${sectionLabel} mb-4 flex items-center gap-2`}>
+        <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><Icon className="h-4 w-4" /></span>
+        {title}
+      </h2>
       {children}
-    </section>
+    </Reveal>
+  );
+}
+
+const CONFETTI = ['+', '×', '√', 'π', '=', '÷', '∑', '%', '✓', 'x²', '±', 'θ'];
+
+function Confetti() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      {CONFETTI.concat(CONFETTI).map((g, i) => (
+        <span key={i} className="confetti" style={{
+          left: `${(i * 37) % 100}%`, animationDelay: `${(i % 8) * 0.18}s`, fontSize: 12 + (i % 4) * 4,
+          color: ['#6366f1', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899'][i % 5],
+        }}>{g}</span>
+      ))}
+    </div>
+  );
+}
+
+function Stat({ n, label, Icon }: { n: number | string; label: string; Icon: LucideIcon }) {
+  return (
+    <div className={`${card} flex items-center gap-3 px-4 py-3.5`}>
+      <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/25">
+        <Icon className="h-5 w-5" />
+      </span>
+      <div className="min-w-0">
+        <p className={`tile-num text-2xl font-extrabold leading-none ${gradientText}`}>{n}</p>
+        <p className="mt-1 text-xs text-slate-600">{label}</p>
+      </div>
+    </div>
   );
 }
 
@@ -150,11 +193,14 @@ export default function SummaryView({ summary: s, onRestart }: Props) {
     h.probe_hits - h.probe_misses > (b ? b.probe_hits - b.probe_misses : 0) ? h : b, null);
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4">
-      <section className={`rounded-2xl border p-5 sm:p-6 ${mastered ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'}`}>
-        <TutorAvatar size={72} mood={mastered ? 'happy' : 'encourage'} className="float-right -mt-1 ml-3" />
+    <div className="mx-auto w-full max-w-4xl space-y-5">
+      <section className={`page-enter relative overflow-hidden rounded-[1.75rem] border p-6 shadow-lg sm:p-8 ${mastered
+        ? 'border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-indigo-50 shadow-emerald-500/10'
+        : 'border-amber-200 bg-gradient-to-br from-amber-50 via-white to-indigo-50 shadow-amber-500/10'}`}>
+        {mastered && <Confetti />}
+        <TutorAvatar size={88} mood={mastered ? 'happy' : 'encourage'} className="float-right -mt-1 ml-3" />
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${mastered ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'}`}>
+          <span className={`pop-in rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide text-white shadow-md ${mastered ? 'bg-gradient-to-r from-emerald-500 to-teal-500' : 'bg-gradient-to-r from-amber-500 to-orange-500'}`}>
             {mastered ? 'Mastery verified' : handoff ? 'Handed to a teacher' : 'In progress'}
           </span>
           {s.simulated && (
@@ -162,11 +208,11 @@ export default function SummaryView({ summary: s, onRestart }: Props) {
           )}
         </div>
         {mastered && (
-          <p className="mt-3 text-lg font-semibold text-slate-900">You solved a new problem with every step checked.</p>
+          <p className="relative mt-4 text-2xl font-bold tracking-tight text-slate-900">You solved a new problem with every step checked.</p>
         )}
         {handoff && (
           <>
-            <p className="mt-3 text-lg font-semibold text-slate-900">{s.handoff_sentence ?? 'I have not found a way that worked yet.'}</p>
+            <p className="relative mt-4 text-2xl font-bold tracking-tight text-slate-900">{s.handoff_sentence ?? 'I have not found a way that worked yet.'}</p>
             <p className="mt-1 text-sm text-slate-700">That is the tutor’s limit, not the student’s. The note below shows a teacher what was tried.</p>
           </>
         )}
@@ -175,7 +221,14 @@ export default function SummaryView({ summary: s, onRestart }: Props) {
         </p>
       </section>
 
-      {handoff && s.teacher_note && <TeacherNote note={s.teacher_note} />}
+      <div className="stagger grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat n={(s.original_steps ?? []).length} label="lines you wrote" Icon={ListOrdered} />
+        <Stat n={s.errors.length} label={s.errors.length === 1 ? 'mistake worked on' : 'mistakes worked on'} Icon={Target} />
+        <Stat n={s.evidence.length} label="explanations tested" Icon={FlaskConical} />
+        <Stat n={s.transfer.length} label={s.transfer.length === 1 ? 'new problem tried' : 'new problems tried'} Icon={Repeat} />
+      </div>
+
+      {handoff && s.teacher_note && <Reveal><TeacherNote note={s.teacher_note} /></Reveal>}
 
       <YourSolution s={s} />
 

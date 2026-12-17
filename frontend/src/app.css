@@ -67,3 +67,83 @@
   background: inherit; border-left: inherit; border-bottom: inherit; transform: rotate(45deg);
 }
 @media (max-width: 639px) { .manan-bubble::before { left: 50%; top: -7px; margin-left: -7px; border: 0; border-left: inherit; border-top: inherit; transform: rotate(45deg); } }
+
+/* ================= site-wide look (all pages) ================= */
+html { scroll-behavior: smooth; }
+body { -webkit-font-smoothing: antialiased; }
+
+/* soft colour wash + faint dot grid behind every page */
+.app-bg {
+  background:
+    radial-gradient(60rem 30rem at 110% -10%, rgb(139 92 246 / .10), transparent 60%),
+    radial-gradient(50rem 28rem at -10% 0%, rgb(99 102 241 / .12), transparent 60%),
+    radial-gradient(rgb(99 102 241 / .10) 1px, transparent 1px) 0 0 / 22px 22px,
+    #f8fafc;
+}
+
+/* page change: fade up with a little blur */
+@keyframes manan-page { from { opacity: 0; transform: translateY(14px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+.page-enter { animation: manan-page 480ms cubic-bezier(.2, .7, .2, 1) both; }
+
+/* children appear one after another */
+.stagger > * { animation: manan-page 520ms cubic-bezier(.2, .7, .2, 1) both; }
+.stagger > *:nth-child(2) { animation-delay: 70ms; }
+.stagger > *:nth-child(3) { animation-delay: 140ms; }
+.stagger > *:nth-child(4) { animation-delay: 210ms; }
+.stagger > *:nth-child(5) { animation-delay: 280ms; }
+.stagger > *:nth-child(6) { animation-delay: 350ms; }
+.stagger > *:nth-child(n+7) { animation-delay: 420ms; }
+
+/* scroll reveal (Reveal.tsx adds .is-visible) */
+.reveal { opacity: 0; transform: translateY(22px); transition: opacity 700ms cubic-bezier(.2,.7,.2,1), transform 700ms cubic-bezier(.2,.7,.2,1); }
+.reveal.is-visible { opacity: 1; transform: none; }
+
+/* light sweep across primary buttons on hover */
+.btn-shine { position: relative; overflow: hidden; isolation: isolate; }
+.btn-shine::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / .28) 50%, transparent 70%);
+  transform: translateX(-120%); transition: transform 700ms ease;
+}
+.btn-shine:hover::after { transform: translateX(120%); }
+
+/* progress bar shimmer */
+@keyframes manan-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.bar-shimmer {
+  background-image: linear-gradient(90deg, #4f46e5, #7c3aed, #a78bfa, #7c3aed, #4f46e5);
+  background-size: 200% 100%; animation: manan-shimmer 4s linear infinite;
+}
+
+/* pulse ring on the current journey step */
+@keyframes manan-ping { 0% { box-shadow: 0 0 0 0 rgb(99 102 241 / .45); } 100% { box-shadow: 0 0 0 10px rgb(99 102 241 / 0); } }
+.ping-ring { animation: manan-ping 1.8s ease-out infinite; }
+
+/* gentle float for hero cards */
+@keyframes manan-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.bob { animation: manan-bob 6s ease-in-out infinite; }
+.bob-slow { animation: manan-bob 8s ease-in-out infinite; }
+
+/* gradient border for highlighted cards */
+.ring-gradient { position: relative; }
+.ring-gradient::before {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, #6366f1, #a78bfa 50%, #e0e7ff);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+
+/* maths-symbol confetti on the mastery banner */
+@keyframes manan-confetti { 0% { transform: translateY(-20px) rotate(0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateY(160px) rotate(260deg); opacity: 0; } }
+.confetti { position: absolute; top: 0; font-weight: 700; animation: manan-confetti 2.6s ease-in forwards; }
+
+/* draw-in tick */
+@keyframes manan-pop { 0% { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.12); } 100% { transform: scale(1); opacity: 1; } }
+.pop-in { animation: manan-pop 420ms cubic-bezier(.2,.8,.2,1.2) both; }
+
+/* thin scrollbars inside panels */
+.thin-scroll { scrollbar-width: thin; scrollbar-color: rgb(165 180 252) transparent; }
+.thin-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.thin-scroll::-webkit-scrollbar-thumb { background: rgb(199 210 254); border-radius: 999px; }
+
+/* number counter tiles */
+.tile-num { font-variant-numeric: tabular-nums; }

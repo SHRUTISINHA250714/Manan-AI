@@ -188,6 +188,14 @@ The tutor is a character, **Manan**: an original animated SVG drawn for this pro
 asks a diagnostic question, smiles and hops when a line checks out, and looks encouraging while teaching. Maths
 symbols drift behind the home page, and each step and topic has an icon.
 
+Every page shares one look, in the same indigo-to-violet colours: a sticky see-through header with a
+journey bar (an icon for each of the five steps, a shimmer as it fills), pages that fade up when they open,
+sections that appear as you scroll, cards that lift on hover, and a site footer. The home page is a full landing
+page (a live-looking preview of the tutor at work, how it works, the three kinds of mistake, the six topics, a
+comparison with answer apps). Upload has drag-and-drop zones and photo tips; typing has a live preview of each
+line; confirming shows how sure the reader was about each line; the Lab has a connected step timeline and
+evidence meters; the summary opens with a banner (maths-symbol confetti on mastery) and four stat tiles.
+
 I chose this over a downloaded 3D model on purpose: a three.js scene plus a glTF model adds roughly 0.5–3 MB, and
 the students this is for often use low-end Android phones on mobile data. The character is a few kilobytes, needs
 no network, is hidden from screen readers (the words carry the meaning), and stops moving for anyone who has
@@ -350,6 +358,7 @@ optimistic by construction. They say nothing about real students or learning gai
 | **Production** in Edge: all UI checks above, plus a real student uploading two photos (live Gemini on Vercel) | simulated + real flow | **Passed** |
 | **Production photos for the new topics** (`scripts/photo_domains.py`): one photo pair per topic, each with a known mistake | real API, **synthetic images** | **First run 3/4.** Quadratic, AP and coordinates were read exactly (confidence 0.98–0.99) and the right line and wrong rule were found. Trig failed: Gemini wrote `4 sin 30 deg cos 60 deg`, `x` for ×, and LaTeX `\sqrt{3}`, so the topic was missed. I fixed the readers and the prompt and added regression tests. **Second run 4/4** |
 | **Finish your own solution** in Edge at 390 and 1440 px: two mistakes in one attempt, both fixed, own solution finished, new problem reached; then a stuck student, hand-off and "Show me the full solution" (`scripts/ui_repair.py`) | typed, my input | **Passed.** No console errors |
+| Every page at 390 and 1440 px: home, upload, type, confirm, Lab, summary after mastery and after a hand-off (`scripts/ui_tour.py`) | simulated + typed | **Passed.** 16 views, no overflow, no console errors |
 | Livelier UI and the interest topic in Edge at 390 and 1440 px (`scripts/ui_lively.py`): home with the tutor character, the confused interest student through to the summary | simulated | **Passed.** "Logic error" chip and situation table shown; no overflow, no console errors |
 | A real (non-simulated) student: upload two photos, type every answer incl. an off-topic reply and a copied line (`scripts/ui_typed.py`) | real flow, my input | **Passed.** Reached mastery; no "simulated" badge |
 | Live Gemini transcription of a sample photo (`scripts/photo_check.py`) | real API, **synthetic image** | **Passed.** Question + 4/4 lines read exactly, confidence 0.98–0.99. The image uses a handwriting-style *font*, not real handwriting |

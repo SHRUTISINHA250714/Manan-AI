@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { Camera, Check, FileText, FolderOpen, ImagePlus, Rows3, Scissors, Sun, type LucideIcon } from 'lucide-react';
 import { btnPrimary, btnSecondary, btnSmall, card } from '../ui';
 import Spinner from './Spinner';
+import TutorAvatar from './TutorAvatar';
 
 interface Props {
   onAnalyze: (question: File, attempt: File) => void;
@@ -25,6 +27,8 @@ function validate(f: File): string | null {
 const isHeic = (f: File) => f.type === 'image/heic' || f.type === 'image/heif';
 
 interface SlotProps {
+  n: number;
+  icon: LucideIcon;
   id: string;
   title: string;
   hint: string;
@@ -35,7 +39,7 @@ interface SlotProps {
   onRemove: () => void;
 }
 
-function PhotoSlot({ id, title, hint, file, error, disabled, onPick, onRemove }: SlotProps) {
+function PhotoSlot({ n, icon: Icon, id, title, hint, file, error, disabled, onPick, onRemove }: SlotProps) {
   const browseRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -52,10 +56,16 @@ function PhotoSlot({ id, title, hint, file, error, disabled, onPick, onRemove }:
   const onDrop = (e: DragEvent) => { e.preventDefault(); setDragging(false); if (!disabled) take(e.dataTransfer.files); };
 
   return (
-    <div className={`${card} flex min-w-0 flex-col p-4`}>
-      <div className="mb-3">
-        <h2 id={`${id}-title`} className="font-semibold text-slate-900">{title}</h2>
-        <p className="text-sm text-slate-600">{hint}</p>
+    <div className={`${card} flex min-w-0 flex-col p-5 transition-shadow duration-300 ${file ? 'ring-2 ring-emerald-200' : ''}`}>
+      <div className="mb-4 flex items-center gap-3">
+        <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-md transition-all duration-300 ${
+          file ? 'bg-gradient-to-br from-emerald-500 to-teal-500' : 'bg-gradient-to-br from-indigo-500 to-violet-600'}`}>
+          {file ? <Check className="pop-in h-5 w-5" strokeWidth={3} /> : <Icon className="h-5 w-5" />}
+        </span>
+        <div className="min-w-0">
+          <h2 id={`${id}-title`} className="font-semibold text-slate-900"><span className="sr-only">{n}. </span>{title}</h2>
+          <p className="text-sm text-slate-600">{hint}</p>
+        </div>
       </div>
       <input ref={browseRef} id={`${id}-browse`} type="file" accept={TYPES.join(',')} className="sr-only" tabIndex={-1}
         onChange={(e) => { take(e.target.files); e.target.value = ''; }} />
@@ -67,22 +77,24 @@ function PhotoSlot({ id, title, hint, file, error, disabled, onPick, onRemove }:
           onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
           onDragLeave={() => setDragging(false)}
           onDrop={onDrop}
-          className={`flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors ${
-            dragging ? 'border-indigo-500 bg-indigo-50' : 'border-slate-300 bg-slate-50'}`}
+          className={`group flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-4 py-10 text-center transition-all duration-200 ${
+            dragging ? 'scale-[1.01] border-indigo-500 bg-indigo-50' : 'border-indigo-200 bg-gradient-to-b from-indigo-50/40 to-white hover:border-indigo-400'}`}
         >
-          <span aria-hidden="true" className="text-3xl text-slate-400">⬆</span>
+          <span aria-hidden="true" className={`flex h-14 w-14 items-center justify-center rounded-full bg-white text-indigo-600 shadow-md ring-1 ring-indigo-100 transition-transform duration-300 ${dragging ? 'scale-110' : 'group-hover:-translate-y-1'}`}>
+            <ImagePlus className="h-7 w-7" />
+          </span>
           <p className="text-sm text-slate-600"><span className="hidden sm:inline">Drag a photo here, or</span><span className="sm:hidden">Add a photo</span></p>
           <div className="flex flex-wrap justify-center gap-2">
             <button type="button" className={`${btnSmall} sm:hidden`} disabled={disabled} onClick={() => cameraRef.current?.click()}
-              aria-describedby={`${id}-title`}>Take photo</button>
+              aria-describedby={`${id}-title`}><Camera aria-hidden="true" className="h-3.5 w-3.5" />Take photo</button>
             <button type="button" className={btnSmall} disabled={disabled} onClick={() => browseRef.current?.click()}
-              aria-describedby={`${id}-title`}>Browse files</button>
+              aria-describedby={`${id}-title`}><FolderOpen aria-hidden="true" className="h-3.5 w-3.5" />Browse files</button>
           </div>
           <p className="text-xs text-slate-500">JPEG, PNG, WebP or HEIC · up to 8 MB</p>
         </div>
       ) : (
         <div className="fade-in flex flex-1 flex-col gap-3">
-          <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+          <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-inner">
             {url
               ? <img src={url} alt={`Preview: ${title}`} className="h-full w-full object-contain" />
               : <span className="px-3 text-center text-sm text-slate-600">Photo ready (no preview for HEIC)</span>}
@@ -113,7 +125,7 @@ export default function UploadPanel({ onAnalyze, needsRetake, loading, onBack }:
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5">
+    <div className="mx-auto w-full max-w-5xl space-y-5">
       {needsRetake && !loading && (
         <div role="alert" className="fade-in rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <span className="font-semibold">The photo was hard to read.</span> Please retake it in good light, flat and upright.
@@ -121,34 +133,46 @@ export default function UploadPanel({ onAnalyze, needsRetake, loading, onBack }:
       )}
 
       {loading ? (
-        <div className={`${card} fade-in flex flex-col items-center gap-4 px-6 py-12 text-center`}>
-          <Spinner className="text-indigo-600" />
+        <div className={`${card} fade-in flex flex-col items-center gap-5 px-6 py-12 text-center`}>
+          <TutorAvatar size={96} mood="thinking" />
           <div>
-            <p className="font-semibold text-slate-900">Reading your handwriting…</p>
+            <p className="text-lg font-semibold text-slate-900">Reading your handwriting…</p>
             <p className="mt-1 text-sm text-slate-600">This usually takes a few seconds. Next, you will check every line.</p>
           </div>
+          <ol className="stagger flex flex-wrap justify-center gap-2 text-xs font-medium text-slate-600" aria-hidden="true">
+            <li className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-indigo-700">Reading the question</li>
+            <li className="rounded-full border border-slate-200 bg-white px-3 py-1">Reading each line</li>
+            <li className="rounded-full border border-slate-200 bg-white px-3 py-1">Getting ready to check</li>
+          </ol>
           <div className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
-            <div className="h-full w-1/3 animate-pulse rounded-full bg-indigo-500" />
+            <div className="bar-shimmer h-full w-2/3 rounded-full" />
           </div>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          <PhotoSlot id="question" title="1. The question" hint="The printed or written question." file={question}
+        <div className="stagger grid gap-5 md:grid-cols-2">
+          <PhotoSlot n={1} icon={FileText} id="question" title="The question" hint="The printed or written question." file={question}
             error={errors.q} disabled={loading} onPick={pick('q')} onRemove={() => setQuestion(null)} />
-          <PhotoSlot id="attempt" title="2. Your working" hint="Every line of your attempt, top to bottom." file={attempt}
+          <PhotoSlot n={2} icon={Rows3} id="attempt" title="Your working" hint="Every line of your attempt, top to bottom." file={attempt}
             error={errors.a} disabled={loading} onPick={pick('a')} onRemove={() => setAttempt(null)} />
         </div>
       )}
 
-      <details className={`${card} px-4 py-3 text-sm text-slate-700`}>
-        <summary className="cursor-pointer font-medium text-slate-900">Tips for a readable photo</summary>
-        <ul className="mt-2 list-disc space-y-1 pl-5">
-          <li>Good light, no shadow across the page.</li>
-          <li>Page flat and upright, filling most of the frame.</li>
-          <li>One step per line, so each line can be checked.</li>
-          <li>Cross out mistakes with a single line; crossed-out work is ignored.</li>
+      <section aria-label="Tips for a readable photo" className={`${card} p-4`}>
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Tips for a readable photo</p>
+        <ul className="mt-3 grid gap-3 text-sm text-slate-700 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { Icon: Sun, t: 'Good light, no shadow across the page.' },
+            { Icon: FileText, t: 'Page flat and upright, filling most of the frame.' },
+            { Icon: Rows3, t: 'One step per line, so each line can be checked.' },
+            { Icon: Scissors, t: 'Cross out mistakes with one line; they are ignored.' },
+          ].map(({ Icon, t }) => (
+            <li key={t} className="flex items-start gap-2.5">
+              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><Icon className="h-4 w-4" /></span>
+              <span>{t}</span>
+            </li>
+          ))}
         </ul>
-      </details>
+      </section>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         <button type="button" className={btnSecondary} onClick={onBack} disabled={loading}>

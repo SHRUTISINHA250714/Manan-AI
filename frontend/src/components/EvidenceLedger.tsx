@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Hypothesis } from '../types';
 import { ERROR_TYPE, HYP_STATE, struggleWord } from '../status';
+import { Scale } from 'lucide-react';
 import { sectionLabel } from '../ui';
 
 interface Props { ledger: Hypothesis[]; ledgerNote: string; struggle?: number }
@@ -35,7 +36,7 @@ function EvidenceList({ items, sign }: { items: string[]; sign: '+' | '−' }) {
 export default function EvidenceLedger({ ledger, ledgerNote, struggle }: Props) {
   return (
     <div>
-      <h2 className={`${sectionLabel} mb-1`}>Evidence ledger</h2>
+      <h2 className={`${sectionLabel} mb-1 flex items-center gap-1.5`}><Scale aria-hidden="true" className="h-4 w-4 text-indigo-500" />Evidence ledger</h2>
       <p className="mb-3 text-xs text-slate-500">Possible explanations, tested one question at a time.</p>
       {ledgerNote === 'no known pattern' && (
         <p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
@@ -45,11 +46,12 @@ export default function EvidenceLedger({ ledger, ledgerNote, struggle }: Props) 
       {ledger.length === 0 ? (
         <p className="text-sm text-slate-500">No explanations yet. They appear once a step needs checking.</p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="stagger space-y-3">
           {ledger.map((h) => {
             const s = HYP_STATE[h.state];
             return (
-              <li key={h.id} className="rounded-xl border border-slate-200 bg-white p-3 transition-colors">
+              <li key={h.id} className={`rounded-2xl border bg-white p-3.5 shadow-sm transition-all duration-300 hover:shadow-md ${
+                h.state === 'supported' ? 'border-emerald-200 ring-1 ring-emerald-100' : h.state === 'leaning' ? 'border-blue-200' : 'border-slate-200'}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <p className="min-w-0 flex-1 text-sm font-semibold text-slate-900">{h.label}</p>
                   <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold transition-colors duration-300 ${s.chip}`}>{s.label}</span>
@@ -62,6 +64,12 @@ export default function EvidenceLedger({ ledger, ledgerNote, struggle }: Props) 
                   )}
                   {h.source === 'bug_match' ? 'Matched rule' : 'Baseline explanation'} · uncertainty {h.uncertainty}
                 </p>
+                {(h.supports.length + h.weakens.length) > 0 && (
+                  <div className="mt-2.5 flex h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true" title="Evidence for and against">
+                    <span className="h-full bg-emerald-500 transition-all duration-700" style={{ width: `${(100 * h.supports.length) / (h.supports.length + h.weakens.length)}%` }} />
+                    <span className="h-full bg-amber-400 transition-all duration-700" style={{ width: `${(100 * h.weakens.length) / (h.supports.length + h.weakens.length)}%` }} />
+                  </div>
+                )}
                 <EvidenceList items={h.supports} sign="+" />
                 <EvidenceList items={h.weakens} sign="−" />
               </li>
