@@ -50,7 +50,7 @@ arithmetic progressions, coordinate geometry, trigonometric values, simple and c
 
 ## 1. The problem, and my assumptions
 
-The brief asks for an AI that shows a student **where their thinking broke down** and helps them **reach the correct
+The problem statement asks for an AI that shows a student **where their thinking broke down** and helps them **reach the correct
 solution**. Those are two jobs. Finding the wrong line is easy for a computer. Finding the **wrong belief** behind it,
 and changing it, is the hard part.
 
