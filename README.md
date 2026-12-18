@@ -282,11 +282,6 @@ from the matcher's own rules, so they say nothing about real students.
 - **The misread check catches one swapped character per line.**
 - **Logic errors are modelled only for interest and three word-problem families.** Train, boat or mixture problems
   aren't recognised, and unusual wording can be missed (topics are found by patterns).
-- **The library has 34 rules, one mistake per line.** AI proposals cover one rewrite or solving step, in linear
-  equations only. Otherwise the tutor falls back to asking about the step.
-- **Gemini availability.** On test day it returned 503/504 errors for long stretches. Everything falls back safely,
-  but the AI features are then missing. Two readings also use the free-tier limit twice as fast.
-- **Live LLM wording was repetitive**, so the demo uses templates (`DEMO_MODE=true`).
 - **Narrow scope:** limited angles in trig, only n-th term and sum in AP, only distance, midpoint and section
   formula in coordinates.
 - **Unlabelled values are judged generously** (`= 25` passes if it equals any checked quantity).
