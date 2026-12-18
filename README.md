@@ -331,8 +331,4 @@ which is git-ignored.
 **Deploy on Vercel:** `vercel.json` builds the frontend and serves `/api/*` from `api/index.py`. Add the settings
 above with `npx vercel env add …`, then run `npx vercel --prod`.
 
-Browser checks live in `scripts/` (need Playwright and Microsoft Edge; set `MANAN_URL` to test a deployment).
-
-**Not in the repository:** API keys, virtual environments, `node_modules`, build output and screenshots.
-
 
