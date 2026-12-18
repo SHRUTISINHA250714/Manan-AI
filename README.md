@@ -1,8 +1,7 @@
 # MANAN AI: a maths tutor that finds where a student's thinking broke
 
 **Live app:** https://manan-ai-eight.vercel.app (no sign-up; the demo students need no photo)  
-**Slides:** [docs/MANAN_AI_Seekho.pptx](docs/MANAN_AI_Seekho.pptx) (10 editable slides; the speaker notes hold the demo-video script)
-
+**Slides:** [docs/MANAN_AI_Seekho.pptx](docs/MANAN_AI_Seekho.pptx) 
 ## In one minute
 
 A Class 10 student uploads **two photos**: the question and their handwritten attempt. MANAN AI then:
