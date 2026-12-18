@@ -340,17 +340,4 @@ Browser checks live in `scripts/` (need Playwright and Microsoft Edge; set `MANA
 
 **Not in the repository:** API keys, virtual environments, `node_modules`, build output and screenshots.
 
-## 10. Changes from the original specification
 
-The original backend and frontend contracts were followed; the main additions since:
-
-| Change | Why |
-|---|---|
-| Six more topics in `backend/domains/` (the linear path unchanged) | More of Class 10 maths, plus logic errors and word problems |
-| `repair` phase and `POST /api/solution` (only after the session) | The student finishes their own problem |
-| `error_type` on rules: calculation, rule or logic | To tell these mistakes apart |
-| `hypothesize.py`, hypothesis source `ai_proposed` | AI-proposed, maths-checked rules |
-| Two photo readings, photo crops, `reread` phase | Bad handwriting |
-| Encrypted-token sessions; `backend/api/` renamed `backend/web/` | Vercel keeps no memory; the root `api/` folder is the serverless function |
-| Vite 5, not the latest | Installed Node is 20.12 |
-| "Start again" instead of "Back" after confirming | The server can't un-confirm a graded transcription |
