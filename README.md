@@ -71,8 +71,9 @@ and changing it, is the hard part.
 - **A chat tutor** (a general LLM): it can invent a misconception, grade a wrong step as right, or give the answer
   away. Its diagnosis can't be tested.
 
-I don't claim handwriting reading, step checking or hints as new; other products do those. What MANAN AI does
-differently:
+I don't claim handwriting reading, step checking or hints as new; other products do those.
+
+What MANAN AI does differently:
 
 1. **Competing explanations, tested, not guessed.** A wrong rule, a slip and a basics gap all stay open in a visible
    ledger.
